@@ -44,3 +44,6 @@ htmlcov/
 # Temporary files
 *.tmp
 *.bak
+
+DATABASE_OVERVIEW_BN.md
+PROJECT_BUILD_PLAN_BN.md
