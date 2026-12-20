@@ -1,0 +1,16 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}Log in | Saltwind Resort{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+{% endblock %}
+{% block content %}
+<div class="auth"><div class="auth__art"><h1>Welcome back.</h1><p>Log in to see your bookings and bills.</p></div>
+<div class="auth__form"><h2>Log in</h2><div class="alert alert--error" role="alert" data-form-error hidden><p>The username or password is incorrect. Check both and try again.</p></div>
+<form method="post" data-validate>{% csrf_token %}<div class="field "><label for="username">Username</label><input id="username" name="username" type="text" required autocomplete="username"><p class="field__error" data-error-for="username" role="alert"></p></div><div class="field "><label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password"><p class="field__error" data-error-for="password" role="alert"></p></div><p class="auth__forgot"><a href="{% url 'password_reset' %}">Forgot your password?</a></p><button class="btn btn--primary btn--block" type="submit">Log in</button></form><p class="muted">New here? <a href="{% url 'register' %}">Create an account</a></p></div></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
