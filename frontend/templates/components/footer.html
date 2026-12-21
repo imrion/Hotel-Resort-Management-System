@@ -1,0 +1,5 @@
+<footer class="site-footer"><div class="container"><div class="grid grid--3">
+<div><h3>Saltwind Resort</h3><p>A calm coastal stay, with rooms, dining and helpful guest services in one place.</p></div>
+<div><h3>Guests</h3><ul><li><a href="{% url 'room_list' %}">Browse rooms</a></li><li><a href="{% url 'food_menu' %}">Dining menu</a></li><li><a href="{% url 'my_bookings' %}">My bookings</a></li></ul></div>
+<div class="footer-contact"><span class="footer-kicker">A personal touch</span><h3>Need a hand?</h3><p>Leave your email and the resort team can get back to you.</p><form class="footer-form" method="post" data-validate data-demo>{% csrf_token %}<label class="sr-only" for="footer-email">Your email address</label><input id="footer-email" name="email" type="email" placeholder="Your email address" autocomplete="email" required><p class="field__error" data-error-for="footer-email" role="alert"></p><button type="submit" aria-label="Request a reply">Send <span aria-hidden="true">→</span></button></form></div>
+</div><p class="site-footer__base">&copy; <span data-year>2026</span> Saltwind Resort. All rights reserved.</p></div></footer>
