@@ -1,0 +1,6 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}My profile | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/profile.css' %}">{% endblock %}
+{% block content %}{% include "components/profile_content.html" %}{% endblock %}
+{% block extra_js %}<script src="{% static 'js/profile.js' %}" defer></script>{% endblock %}
