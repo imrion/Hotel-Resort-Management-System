@@ -1,0 +1,23 @@
+{% extends "base/base.html" %}
+{% load static %}
+{% block layout_css %}
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  {% block page_css %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+{% endblock %}
+{% block shell %}
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="admin">
+    {% include "components/admin_sidebar.html" %}
+    <div class="overlay" data-overlay></div>
+    <div class="admin__main">
+      <header class="topbar"><div class="row"><button class="sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="Open admin navigation">Menu</button><span class="topbar__title">{% block admin_title %}Administration{% endblock %}</span></div>
+        <div class="row">
+          <div class="dropdown" data-dropdown><button class="dropdown__btn" data-dropdown-btn aria-expanded="false" aria-haspopup="true">Notifications <span class="badge badge--pending">1</span></button><div class="dropdown__menu"><a href="{% url 'admin_booking_list' %}">1 booking request is waiting for review</a><a href="{% url 'admin_bill_list' %}">1 confirmed booking is still unpaid</a></div></div>
+          <div class="dropdown" data-dropdown><button class="dropdown__btn" data-dropdown-btn aria-expanded="false" aria-haspopup="true">Admin account</button><div class="dropdown__menu"><a href="{% url 'home' %}">View guest site</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="dropdown__link">Log out</button></form></div></div>
+        </div>
+      </header>
+      <main id="main" class="admin__content {% block main_class %}{% endblock %}">{% block content %}{% endblock %}</main>
+    </div>
+  </div>
+{% endblock %}
