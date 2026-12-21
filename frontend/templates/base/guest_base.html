@@ -1,0 +1,24 @@
+{% extends "base/base.html" %}
+{% load static %}
+{% block body_class %}portal{% endblock %}
+{% block layout_css %}
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  {% block page_css %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/guest-portal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+{% endblock %}
+{% block shell %}
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="admin {% block shell_class %}{% endblock %}" {% block shell_attrs %}{% endblock %}>
+    {% include "components/guest_sidebar.html" %}
+    <div class="overlay" data-overlay></div>
+    <div class="admin__main">
+      <header class="topbar guest-topbar">
+        <div class="row"><button class="sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="Open guest navigation">☰</button><span class="topbar__title">{% block portal_title %}Guest portal{% endblock %}</span></div>
+        <div class="row"><a class="guest-notification" aria-label="View orders and notifications" href="{% url 'guest_orders' %}"><span aria-hidden="true">♧</span></a><span class="guest-date"><span aria-hidden="true">▦</span><span data-current-date></span></span></div>
+      </header>
+      <main id="main" class="admin__content{% block main_class %}{% endblock %}" {% block main_attrs %}{% endblock %}>{% block content %}{% endblock %}</main>
+    </div>
+  </div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/guest-portal.js' %}" defer></script>{% block guest_extra_js %}{% endblock %}{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}Deluxe Sea View | Saltwind Resort{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+{% endblock %}
+{% block content %}
+<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'home' %}">Home</a></li><li><a href="{% url 'room_list' %}">Rooms</a></li><li aria-current="page">Deluxe Sea View</li></ol></nav><div class="grid" data-split>
+<div><img class="thumb" data-room-image src="{% static 'img/room-2.svg' %}" alt="Deluxe Sea View, room 204" width="900" height="600"><span class="eyebrow">Room <span data-room-number>204</span> · <span data-room-type>Deluxe</span></span><h1 data-room-name>Deluxe Sea View</h1>
+<p data-room-description>A bright corner room facing the water, with a king bed, a writing desk and a private balcony.</p>
+<dl class="summary"><dt>Sleeps</dt><dd data-room-capacity>2 guests</dd><dt>Meals</dt><dd data-room-meals>Breakfast included</dd></dl></div>
+<aside class="card bill"><p class="price"><span data-room-price>BDT 4,000</span> <small>/ night</small></p><p class="muted" data-room-meal-note>Included meals follow the room meal plan and are not charged again as extra food.</p><a class="btn btn--primary btn--block" href="{% url 'booking_create' %}?room=204" data-room-book data-book-url="{% url 'booking_create' %}">Request this room</a></aside></div></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
