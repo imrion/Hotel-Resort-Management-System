@@ -1,0 +1,11 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}Booking details | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/payments.css' %}">{% endblock %}
+{% block content %}
+<div class="container section section--tight payment-page"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'my_bookings' %}">My bookings</a></li><li aria-current="page">Booking details</li></ol></nav>
+<div class="page-head"><div><span class="eyebrow">Your reservation</span><h1>Booking #<span data-detail-booking>—</span></h1><p class="muted" data-detail-room>Booking details</p></div><span class="badge badge--confirmed" data-detail-status>—</span></div>
+<section class="grid grid--2 payment-detail-grid"><article class="card"><h2>Stay details</h2><dl class="summary"><dt>Stay ID</dt><dd data-detail-stay>—</dd><dt>Room</dt><dd data-detail-room-value>—</dd><dt>Dates</dt><dd data-detail-dates>—</dd><dt>Guests</dt><dd data-detail-guests>—</dd></dl></article><article class="card"><h2>Payment summary</h2><dl class="summary"><dt>Total booking amount</dt><dd data-booking-amount>BDT 0</dd><dt>Paid amount</dt><dd data-booking-paid>BDT 0</dd><dt>Outstanding amount</dt><dd data-booking-due>BDT 0</dd></dl><a class="btn btn--primary" data-pay-now hidden href="{% url 'payment_checkout' %}">Pay Now</a><p class="field__hint">Payment preview does not confirm a booking, grant guest access, or process money.</p></article></section>
+<div class="empty-state payment-missing" data-booking-missing hidden><h2>Booking not found</h2><p>This booking is not available in your account preview.</p><a class="btn btn--ghost" href="{% url 'my_bookings' %}">Back to my bookings</a></div></div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/payments-preview.js' %}" defer></script>{% endblock %}
