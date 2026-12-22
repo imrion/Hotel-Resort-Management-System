@@ -1,10 +1,63 @@
-{% extends "base/admin_base.html" %}
-{% load static %}
-{% block title %}Food item details | Saltwind Resort{% endblock %}
-{% block content %}
-<nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li><li><a href="{% url 'admin_food_list' %}">Food menu</a></li><li aria-current="page">Food item details</li></ol></nav><div class="page-head"><div><span class="eyebrow">Saltwind administration</span><h1>Food item details</h1></div></div><form class="card" method="post" enctype="multipart/form-data" data-validate>{% csrf_token %}<div class="form-grid"><div class="field"><label for="food_name">Dish name</label><input id="food_name" name="food_name" type="text" required><p class="field__error" data-error-for="food_name" role="alert"></p></div><div class="field"><label for="image">Image</label><input id="image" name="image" type="file" accept="image/*" required><p class="field__error" data-error-for="image" role="alert"></p></div><div class="field"><label for="price">Price (BDT)</label><input id="price" name="price" type="number" required min="0" step="1"><p class="field__error" data-error-for="price" role="alert"></p></div><div class="field full"><label for="description">Description</label><textarea id="description" name="description" rows="4" required></textarea><p class="field__error" data-error-for="description" role="alert"></p></div><div class="field full"><label class="check" for="availability"><input type="checkbox" id="availability" name="availability" checked>Available to guests</label></div></div><div class="form-actions"><button class="btn btn--primary" type="submit">Save changes</button><a class="btn btn--ghost" href="{% url 'admin_food_list' %}">Cancel</a></div></form>
-{% endblock %}
-{% block extra_js %}
+{% extends "base/admin_base.html" %} {% load static %} {% block title %}Food
+item details | Saltwind Resort{% endblock %} {% block content %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    <li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
+    <li><a href="{% url 'admin_food_list' %}">Food menu</a></li>
+    <li aria-current="page">Food item details</li>
+  </ol>
+</nav>
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Saltwind administration</span>
+    <h1>Food item details</h1>
+  </div>
+</div>
+<form class="card" method="post" enctype="multipart/form-data" data-validate>
+  {% csrf_token %}
+  <div class="form-grid">
+    <div class="field">
+      <label for="food_name">Dish name</label
+      ><input id="food_name" name="food_name" type="text" required />
+      <p class="field__error" data-error-for="food_name" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="image">Image</label
+      ><input id="image" name="image" type="file" accept="image/*" required />
+      <p class="field__error" data-error-for="image" role="alert"></p>
+    </div>
+    <div class="field">
+      <label for="price">Price (BDT)</label
+      ><input id="price" name="price" type="number" required min="0" step="1" />
+      <p class="field__error" data-error-for="price" role="alert"></p>
+    </div>
+    <div class="field full">
+      <label for="description">Description</label
+      ><textarea
+        id="description"
+        name="description"
+        rows="4"
+        required
+      ></textarea>
+      <p class="field__error" data-error-for="description" role="alert"></p>
+    </div>
+    <div class="field full">
+      <label class="check" for="availability"
+        ><input
+          type="checkbox"
+          id="availability"
+          name="availability"
+          checked
+        />Available to guests</label
+      >
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn btn--primary" type="submit">Save changes</button
+    ><a class="btn btn--ghost" href="{% url 'admin_food_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %} {% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>

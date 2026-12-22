@@ -1,16 +1,125 @@
-<section class="profile-page container section section--tight" data-profile-page>
-  <div class="page-head profile-page__head"><div><span class="eyebrow">Your Saltwind account</span><h1>My profile</h1><p class="muted">Review the contact details associated with your account.</p></div><span class="badge {% if has_active_stay %}badge--confirmed{% else %}badge--pending{% endif %}">{% if has_active_stay %}Active guest{% else %}Registered customer{% endif %}</span></div>
+<section
+  class="profile-page container section section--tight"
+  data-profile-page
+>
+  <div class="page-head profile-page__head">
+    <div>
+      <span class="eyebrow">Your Saltwind account</span>
+      <h1>My profile</h1>
+      <p class="muted">
+        Review the contact details associated with your account.
+      </p>
+    </div>
+    <span
+      class="badge {% if has_active_stay %}badge--confirmed{% else %}badge--pending{% endif %}"
+      >{% if has_active_stay %}Active guest{% else %}Registered customer{% endif
+      %}</span
+    >
+  </div>
   <div class="profile-card card">
-    <div class="profile-card__identity"><span class="profile-avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|first|upper }}</span><div><h2 data-profile-display-name>{{ user.get_full_name|default:user.username }}</h2><p class="muted">{{ user.email|default:'Email not provided' }}</p></div></div>
-    <dl class="profile-details"><div><dt>Full name</dt><dd data-profile-value="name">{{ user.get_full_name|default:'Not provided' }}</dd></div><div><dt>Email address</dt><dd data-profile-value="email">{{ user.email|default:'Not provided' }}</dd></div><div><dt>Phone number</dt><dd data-profile-value="phone">{{ profile_phone|default:'Not provided' }}</dd></div><div><dt>Username</dt><dd>{{ user.get_username }}</dd></div><div><dt>Account created</dt><dd>{{ user.date_joined|date:'M j, Y'|default:'—' }}</dd></div></dl>
-    <p class="profile-preview-note" role="note">Profile changes are a local preview only; they are not sent to the resort or saved to an account.</p>
-    <div class="profile-card__actions"><button class="btn btn--primary" type="button" data-profile-edit>Edit Profile</button><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn--ghost" type="submit">Log out</button></form></div>
+    <div class="profile-card__identity">
+      <span class="profile-avatar" aria-hidden="true"
+        >{{ user.get_full_name|default:user.username|first|upper }}</span
+      >
+      <div>
+        <h2 data-profile-display-name>
+          {{ user.get_full_name|default:user.username }}
+        </h2>
+        <p class="muted">{{ user.email|default:'Email not provided' }}</p>
+      </div>
+    </div>
+    <dl class="profile-details">
+      <div>
+        <dt>Full name</dt>
+        <dd data-profile-value="name">
+          {{ user.get_full_name|default:'Not provided' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Email address</dt>
+        <dd data-profile-value="email">
+          {{ user.email|default:'Not provided' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Phone number</dt>
+        <dd data-profile-value="phone">
+          {{ profile_phone|default:'Not provided' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Username</dt>
+        <dd>{{ user.get_username }}</dd>
+      </div>
+      <div>
+        <dt>Account created</dt>
+        <dd>{{ user.date_joined|date:'M j, Y'|default:'—' }}</dd>
+      </div>
+    </dl>
+    <p class="profile-preview-note" role="note">
+      Profile changes are a local preview only; they are not sent to the resort
+      or saved to an account.
+    </p>
+    <div class="profile-card__actions">
+      <button class="btn btn--primary" type="button" data-profile-edit>
+        Edit Profile
+      </button>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}<button class="btn btn--ghost" type="submit">
+          Log out
+        </button>
+      </form>
+    </div>
     <form class="profile-editor" data-profile-editor hidden>
-      <div class="field"><label for="profile-name">Full name</label><input id="profile-name" name="name" type="text" autocomplete="name" maxlength="120" value="{{ user.get_full_name }}"><p class="field__error" data-profile-error="name" role="alert"></p></div>
-      <div class="field"><label for="profile-email">Email address</label><input id="profile-email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ user.email }}"><p class="field__error" data-profile-error="email" role="alert"></p></div>
-      <div class="field"><label for="profile-phone">Phone number</label><input id="profile-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" value="{{ profile_phone|default:'' }}"><p class="field__error" data-profile-error="phone" role="alert"></p></div>
-      <div class="profile-card__actions"><button class="btn btn--primary" type="button" data-profile-save>Save preview</button><button class="btn btn--ghost" type="button" data-profile-cancel>Cancel editing</button></div>
-      <p class="profile-feedback" data-profile-feedback role="status" aria-live="polite"></p>
+      <div class="field">
+        <label for="profile-name">Full name</label
+        ><input
+          id="profile-name"
+          name="name"
+          type="text"
+          autocomplete="name"
+          maxlength="120"
+          value="{{ user.get_full_name }}"
+        />
+        <p class="field__error" data-profile-error="name" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="profile-email">Email address</label
+        ><input
+          id="profile-email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          maxlength="254"
+          value="{{ user.email }}"
+        />
+        <p class="field__error" data-profile-error="email" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="profile-phone">Phone number</label
+        ><input
+          id="profile-phone"
+          name="phone"
+          type="tel"
+          autocomplete="tel"
+          maxlength="30"
+          value="{{ profile_phone|default:'' }}"
+        />
+        <p class="field__error" data-profile-error="phone" role="alert"></p>
+      </div>
+      <div class="profile-card__actions">
+        <button class="btn btn--primary" type="button" data-profile-save>
+          Save preview</button
+        ><button class="btn btn--ghost" type="button" data-profile-cancel>
+          Cancel editing
+        </button>
+      </div>
+      <p
+        class="profile-feedback"
+        data-profile-feedback
+        role="status"
+        aria-live="polite"
+      ></p>
     </form>
   </div>
 </section>

@@ -1,7 +1,128 @@
 {% load static %}
 <aside class="sidebar" data-sidebar aria-label="Admin navigation">
-  <a class="brand" href="{% url 'admin_dashboard' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30">Saltwind Admin</a>
-  <h2>Overview</h2><a href="{% url 'admin_dashboard' %}" {% if request.resolver_match.url_name == 'admin_dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-  <h2>Manage</h2><a href="{% url 'admin_room_list' %}" {% if request.resolver_match.url_name == 'admin_room_list' or request.resolver_match.url_name == 'admin_room_form' %}aria-current="page"{% endif %}>Rooms</a><a href="{% url 'admin_food_list' %}" {% if request.resolver_match.url_name == 'admin_food_list' or request.resolver_match.url_name == 'admin_food_form' %}aria-current="page"{% endif %}>Food menu</a><a href="{% url 'admin_service_list' %}" {% if request.resolver_match.url_name == 'admin_service_list' or request.resolver_match.url_name == 'admin_service_form' %}aria-current="page"{% endif %}>Services</a>
-  <h2>Operations</h2><a href="{% url 'admin_booking_list' %}" {% if request.resolver_match.url_name == 'admin_booking_list' or request.resolver_match.url_name == 'admin_booking_detail' %}aria-current="page"{% endif %}>Bookings</a><a href="{% url 'admin_current_guests' %}" {% if request.resolver_match.url_name == 'admin_current_guests' %}aria-current="page"{% endif %}>Checked-in guests</a><a href="{% url 'admin_bill_list' %}" {% if request.resolver_match.url_name == 'admin_bill_list' %}aria-current="page"{% endif %}>Bills and payments</a><a href="{% url 'admin_guest_requests' %}" {% if request.resolver_match.url_name == 'admin_guest_requests' %}aria-current="page"{% endif %}>Guest requests</a><a href="{% url 'admin_customer_list' %}" {% if request.resolver_match.url_name == 'admin_customer_list' %}aria-current="page"{% endif %}>Customers</a>
+  <a class="brand" href="{% url 'admin_dashboard' %}"
+    ><img
+      src="{% static 'img/logo.svg' %}"
+      alt=""
+      width="30"
+      height="30"
+    />Saltwind Admin</a
+  >
+  <h2>Overview</h2>
+  <a
+    href="{% url 'admin_dashboard' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_dashboard"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Dashboard</a
+  >
+  <h2>Manage</h2>
+  <a
+    href="{% url 'admin_room_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_room_list"
+    or
+    request.resolver_match.url_name=""
+    ="admin_room_form"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Rooms</a
+  ><a
+    href="{% url 'admin_food_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_food_list"
+    or
+    request.resolver_match.url_name=""
+    ="admin_food_form"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Food menu</a
+  ><a
+    href="{% url 'admin_service_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_service_list"
+    or
+    request.resolver_match.url_name=""
+    ="admin_service_form"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Services</a
+  >
+  <h2>Operations</h2>
+  <a
+    href="{% url 'admin_booking_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_booking_list"
+    or
+    request.resolver_match.url_name=""
+    ="admin_booking_detail"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Bookings</a
+  ><a
+    href="{% url 'admin_current_guests' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_current_guests"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Checked-in guests</a
+  ><a
+    href="{% url 'admin_bill_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_bill_list"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Bills and payments</a
+  ><a
+    href="{% url 'admin_guest_requests' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_guest_requests"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Guest requests</a
+  ><a
+    href="{% url 'admin_customer_list' %}"
+    {%
+    if
+    request.resolver_match.url_name=""
+    ="admin_customer_list"
+    %}aria-current="page"
+    {%
+    endif
+    %}
+    >Customers</a
+  >
 </aside>

@@ -1,23 +1,64 @@
 {% load static %}
-<header class="site-header"><div class="container site-header__in">
-  <a class="brand" href="{% url 'home' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30">Saltwind Resort</a>
-  <button class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span></button>
-  <nav id="main-nav" class="site-nav" data-nav aria-label="Main">
-    <a href="{% url 'home' %}">Home</a><a href="{% url 'room_list' %}">Rooms</a><a href="{% url 'food_menu' %}">Dining</a>
-    {% if user.is_authenticated %}
-      {% if has_active_stay %}<a href="{% url 'guest_dashboard' %}">Guest Dashboard</a>{% endif %}
+<header class="site-header">
+  <div class="container site-header__in">
+    <a class="brand" href="{% url 'home' %}"
+      ><img
+        src="{% static 'img/logo.svg' %}"
+        alt=""
+        width="30"
+        height="30"
+      />Saltwind Resort</a
+    >
+    <button
+      class="nav-toggle"
+      data-nav-toggle
+      aria-expanded="false"
+      aria-controls="main-nav"
+      aria-label="Open menu"
+    >
+      <span></span>
+    </button>
+    <nav id="main-nav" class="site-nav" data-nav aria-label="Main">
+      <a href="{% url 'home' %}">Home</a
+      ><a href="{% url 'room_list' %}">Rooms</a
+      ><a href="{% url 'food_menu' %}">Dining</a> {% if user.is_authenticated %}
+      {% if has_active_stay %}<a href="{% url 'guest_dashboard' %}"
+        >Guest Dashboard</a
+      >{% endif %}
       <div class="dropdown profile-menu" data-dropdown>
-        <button class="dropdown__btn profile-menu__button" data-dropdown-btn aria-expanded="false" aria-haspopup="true" aria-label="Open profile menu"><span class="profile-menu__avatar" aria-hidden="true">{{ user.get_full_name|default:user.username|first|upper }}</span><span>Account</span></button>
+        <button
+          class="dropdown__btn profile-menu__button"
+          data-dropdown-btn
+          aria-expanded="false"
+          aria-haspopup="true"
+          aria-label="Open profile menu"
+        >
+          <span class="profile-menu__avatar" aria-hidden="true"
+            >{{ user.get_full_name|default:user.username|first|upper }}</span
+          ><span>Account</span>
+        </button>
         <div class="dropdown__menu" aria-label="Account menu">
           <a href="{% url 'guest_profile' %}">My Profile</a>
           <a href="{% url 'my_bookings' %}">My Bookings</a>
           <a href="{% url 'payment_history' %}">Payments</a>
-          <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown__link" type="submit">Log out</button></form>
+          <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}<button class="dropdown__link" type="submit">
+              Log out
+            </button>
+          </form>
         </div>
       </div>
-    {% else %}
-      <span class="site-nav__auth"><a class="btn btn--ghost btn--sm" href="{% url 'login' %}">Log in</a><a class="btn btn--primary btn--sm" href="{% url 'register' %}">Create account</a></span>
-    {% endif %}
-    <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}">Book now</a>
-  </nav>
-</div></header>
+      {% else %}
+      <span class="site-nav__auth"
+        ><a class="btn btn--ghost btn--sm" href="{% url 'login' %}">Log in</a
+        ><a class="btn btn--primary btn--sm" href="{% url 'register' %}"
+          >Create account</a
+        ></span
+      >
+      {% endif %}
+      <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}"
+        >Book now</a
+      >
+    </nav>
+  </div>
+</header>
