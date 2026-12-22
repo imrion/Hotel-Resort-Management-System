@@ -1,0 +1,12 @@
+:root{
+--ink:#F5F7FA;--lagoon:#D3E8E2;--lagoon-2:#6FC7D8;--mist:#0B1420;--sea:#122438;--gold:#D6AD60;--gold-deep:#E6C77F;--white:rgba(255,255,255,.08);
+--line:rgba(255,255,255,.14);--muted:#B5C0CC;--danger:#F07878;--ok:#42C99A;
+--font-head:'Cormorant Garamond',Georgia,'Times New Roman',serif;--font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+--fs-sm:.875rem;--fs-base:1rem;--fs-lg:1.2rem;--fs-xl:clamp(1.75rem,3vw,2.35rem);--fs-hero:clamp(3rem,7vw,6.2rem);
+--sp-1:.25rem;--sp-2:.5rem;--sp-3:.75rem;--sp-4:1rem;--sp-5:1.5rem;--sp-6:2rem;--sp-7:3rem;--sp-8:5rem;
+--r-sm:5px;--r-md:12px;--r-lg:22px;--r-pill:999px;
+--shadow-1:0 12px 32px rgba(0,0,0,.2);--shadow-2:0 28px 76px rgba(0,0,0,.38);
+--glass-primary:rgba(255,255,255,.08);--glass-secondary:rgba(255,255,255,.045);--glass-hover:rgba(255,255,255,.13);--glass-border:rgba(255,255,255,.16);--glass-gold:rgba(214,173,96,.14);--glass-cyan:rgba(111,199,216,.12);
+--ease:cubic-bezier(.2,.7,.2,1);
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
