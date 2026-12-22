@@ -1,0 +1,13 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}Payment preview | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/payments.css' %}">{% endblock %}
+{% block content %}
+<div class="container section section--tight payment-page"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'my_bookings' %}">My bookings</a></li><li><a data-checkout-booking-link href="{% url 'customer_booking_detail' %}">Booking details</a></li><li aria-current="page">Payment preview</li></ol></nav>
+<div class="page-head"><div><span class="eyebrow">Secure payment preview</span><h1>Payment initiation</h1><p class="muted">Review the amount and explore the preview confirmation flow.</p></div></div>
+<section class="card checkout-preview"><dl class="summary"><dt>Booking</dt><dd data-checkout-booking>—</dd><dt>Stay</dt><dd data-checkout-stay>—</dd><dt>Payment type</dt><dd data-checkout-type>Advance</dd><dt>Amount due</dt><dd data-checkout-amount>BDT 0</dd><dt>Payment provider</dt><dd>SSLCOMMERZ Sandbox</dd><dt>Payment status</dt><dd data-checkout-status>Pending</dd></dl>
+<div class="payment-preview-note" role="note">Sandbox integration pending. No gateway redirect or payment processing is available in this preview.</div>
+<div class="checkout-preview__actions"><button class="btn btn--primary" type="button" data-sslc-start>Continue to SSLCOMMERZ</button><a class="btn btn--ghost" data-checkout-back href="{% url 'my_bookings' %}">Back</a></div>
+<section class="payment-result" data-sandbox-pending hidden role="status" aria-live="polite"><h2>Sandbox integration pending</h2><p>SSLCOMMERZ Sandbox has not been connected. No transaction was started and your payment remains unpaid.</p><a class="btn btn--ghost" data-result-history href="{% url 'payment_history' %}">View payment history</a></section></section></div>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/payments-preview.js' %}" defer></script>{% endblock %}
