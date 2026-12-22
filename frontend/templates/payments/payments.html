@@ -1,0 +1,13 @@
+{% extends "base/guest_base.html" %}
+{% load static %}
+{% block title %}Payments | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/payments.css' %}">{% endblock %}
+{% block portal_title %}Payments{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Your transactions</span><h1>Payments</h1><p class="muted">Payment history and status for your bookings and stays.</p></div></div>
+<div class="payment-preview-note" role="note">Preview records only. No payment has been processed by this page.</div>
+<section class="grid grid--3 payment-summary" aria-label="Payment summary"><article class="card payment-stat"><span>Total Paid</span><strong data-payment-total-paid>BDT 0</strong></article><article class="card payment-stat"><span>Outstanding Balance</span><strong data-payment-outstanding>BDT 0</strong></article><article class="card payment-stat"><span>Total Transactions</span><strong data-payment-count>0</strong></article></section>
+<section class="portal-panel payment-make" data-payable-section><h2>Make a Payment</h2><p class="muted">Pay an outstanding booking advance or Stay bill through the sandbox preview.</p><div class="payment-payables" data-payable-items></div><div class="empty-state" data-payables-empty hidden><h3>No eligible outstanding payments</h3><p>There are no booking advances or Stay bills due for your account.</p></div></section>
+<section class="portal-panel payment-history"><h2>Payment history</h2><div class="payment-records" data-payment-records></div><div class="empty-state" data-payment-empty hidden><h3>No payment records yet</h3><p>Booking and stay payment records will appear here.</p><a class="btn btn--ghost" href="{% url 'my_bookings' %}">View my bookings</a></div></section>
+{% endblock %}
+{% block guest_extra_js %}<script src="{% static 'js/payments-preview.js' %}" defer></script>{% endblock %}
