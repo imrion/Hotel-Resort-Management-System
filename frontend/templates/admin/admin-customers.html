@@ -1,0 +1,11 @@
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Customers | Saltwind Resort{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Saltwind administration</span><h1>Customers</h1></div><a class="btn btn--primary" href="{% url 'admin:accounts_user_add_customer' %}">Add customer</a></div><div class="toolbar"><input type="search" placeholder="Search customers" aria-label="Search customers" data-filter-table="cu-t"></div><div class="table-wrap"><table id="cu-t"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th class=num>Bookings</th><th>Joined</th></tr></thead><tbody><tr><td>Rahim Uddin</td><td>rahim@example.com</td><td>+880 1711 000001</td><td>4</td><td>12 Aug 2026</td></tr><tr><td>Nadia Karim</td><td>nadia@example.com</td><td>+880 1811 000002</td><td>2</td><td>03 Oct 2026</td></tr><tr><td>Sohel Rana</td><td>sohel@example.com</td><td>+880 1911 000003</td><td>1</td><td>21 Nov 2026</td></tr></tbody></table></div><div class="empty-state" data-empty-for="cu-t" hidden><h3>No customers found</h3><p class="muted">Registered guests will be listed here.</p></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
