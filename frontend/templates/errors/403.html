@@ -1,0 +1,14 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}Access denied | Saltwind Resort{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+{% endblock %}
+{% block content %}
+<div class="container error-page"><h1>403</h1><h2>You do not have access to this page</h2><p class="muted">This area is for resort staff. Log in with an administrator account or return to the guest site.</p><div class="row"><a class="btn btn--primary" href="{% url 'login' %}">Log in</a><a class="btn btn--ghost" href="{% url 'home' %}">Go home</a></div></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
