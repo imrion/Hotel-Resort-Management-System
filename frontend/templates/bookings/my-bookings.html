@@ -1,0 +1,24 @@
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}My bookings | Saltwind Resort{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+{% endblock %}
+{% block content %}
+<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'home' %}">Home</a></li><li aria-current="page">My bookings</li></ol></nav><div class="alert alert--info" role="status"><p>Booking statuses below are preview examples; only the resort team controls check-in and check-out.</p><button type="button" data-dismiss aria-label="Dismiss">&times;</button></div>
+<div class="page-head"><h1>My bookings</h1><a class="btn btn--primary" href="{% url 'room_list' %}">New booking</a></div>
+<div class="toolbar"><input type="search" placeholder="Search bookings" aria-label="Search bookings" data-filter-table="my-table"><select aria-label="Filter by status" data-filter-table="my-table" data-filter-col="4"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>rejected</option><option>cancelled</option><option>completed</option></select></div>
+<div class="table-wrap"><table id="my-table"><thead><tr><th>Booking</th><th>Room</th><th>Dates</th><th>Guests</th><th>Status</th><th class="num">Total</th><th>Actions</th></tr></thead><tbody data-booking-list>
+<tr data-booking-preview="1042"><td>#1042</td><td>Deluxe Sea View (204)</td><td>10 Dec &ndash; 12 Dec</td><td>{{ user.get_full_name|default:user.username }} &middot; 2 guests</td><td><span class="badge badge--confirmed">Confirmed</span></td><td class="num">BDT 8,800</td><td><div class="actions"><a class="btn btn--ghost btn--sm" href="{% url 'customer_booking_detail' %}?booking=1042&amp;stay=1042">Details</a>{% if has_active_stay %}<a class="btn btn--ghost btn--sm" href="{% url 'bill_detail' %}?booking=1042&amp;stay=1042">View bill</a>{% endif %}<button class="btn btn--ghost btn--sm" data-modal-open="cancel-modal" data-record-id="1042" data-action="request-cancellation" data-confirm-text="Request cancellation of booking #1042?">Request cancellation</button></div></td></tr>
+<tr><td>#1051</td><td>Garden Double (112)</td><td>20 Dec &ndash; 22 Dec</td><td>{{ user.get_full_name|default:user.username }} &middot; 2 guests</td><td><span class="badge badge--pending">Pending</span></td><td class="num">BDT 6,900</td><td><button class="btn btn--ghost btn--sm" data-modal-open="cancel-modal" data-record-id="1051" data-action="request-cancellation" data-confirm-text="Request cancellation of booking #1051?">Request cancellation</button></td></tr>
+<tr><td>#0987</td><td>Garden Single (101)</td><td>15 Nov &ndash; 16 Nov</td><td>{{ user.get_full_name|default:user.username }} &middot; 1 guest</td><td><span class="badge badge--rejected">Rejected</span></td><td class="num">BDT 2,500</td><td><span class="muted">—</span></td></tr>
+<tr><td>#0972</td><td>Garden Double (114)</td><td>10 Oct &ndash; 12 Oct</td><td>{{ user.get_full_name|default:user.username }} &middot; 2 guests</td><td><span class="badge badge--cancelled">Cancelled</span></td><td class="num">BDT 6,900</td><td><span class="muted">—</span></td></tr>
+<tr><td>#1018</td><td>Garden Double (112)</td><td>02 Nov &ndash; 04 Nov</td><td>{{ user.get_full_name|default:user.username }} &middot; 2 guests</td><td><span class="badge badge--completed">Completed</span></td><td class="num">BDT 6,900</td><td><span class="muted">—</span></td></tr>
+</tbody></table></div><div class="empty-state" data-empty-for="my-table" hidden><h3>No bookings found</h3><p class="muted">Change the search or status filter, or make a new booking.</p><a class="btn btn--primary" href="{% url 'room_list' %}">Browse rooms</a></div></div>
+<p class="field__hint">Demo policy: cancellation cutoffs, taxes, deposits and refund eligibility are not calculated here. Confirm the resort policy before making changes.</p>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/guest-portal.js' %}" defer></script>
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+{% endblock %}
