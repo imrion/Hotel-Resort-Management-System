@@ -1,0 +1,19 @@
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Dashboard | Saltwind Resort{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Saltwind administration</span><h1>Dashboard</h1></div></div><div class="grid grid--4">
+<div class="card stat"><span class="stat__label">Total rooms</span><span class="stat__value">24</span><span class="stat__note">2 under maintenance</span></div>
+<div class="card stat"><span class="stat__label">Total bookings</span><span class="stat__value">312</span><span class="stat__note">3 waiting for review</span></div>
+<div class="card stat"><span class="stat__label">Available rooms today</span><span class="stat__value">9</span><span class="stat__note">of 22 in service</span></div>
+<div class="card stat"><span class="stat__label">Total revenue</span><span class="stat__value">BDT 1,284,500</span><span class="stat__note">Paid bookings only</span></div></div>
+<div class="dash-grid"><div class="card"><h2 class="card__title">Revenue by month</h2><div class="chart" data-chart="revenue"></div></div>
+<div class="card"><h2 class="card__title">Bookings by status</h2><div class="donut"><div data-chart="status"></div><ul class="legend" data-chart-legend></ul></div></div></div>
+<div class="row row--between"><h2>Recent bookings</h2><a href="{% url 'admin_booking_list' %}">View all</a></div>
+<div class="table-wrap"><table id="recent"><thead><tr><th>Booking</th><th>Guest</th><th>Room</th><th>Status</th><th class=num>Total</th></tr></thead><tbody><tr><td>#1042</td><td>Rahim Uddin</td><td>204</td><td><span class="badge badge--pending">Pending</span></td><td>8,800</td></tr><tr><td>#1041</td><td>Nadia Karim</td><td>308</td><td><span class="badge badge--confirmed">Confirmed</span></td><td>19,500</td></tr><tr><td>#1040</td><td>Sohel Rana</td><td>101</td><td><span class="badge badge--completed">Completed</span></td><td>2,500</td></tr></tbody></table></div><div class="empty-state" data-empty-for="recent" hidden><h3>No recent bookings</h3><p class="muted">New requests will appear here.</p></div><script type="application/json" id="chart-data">{"revenue":{"labels":["Jul","Aug","Sep","Oct","Nov","Dec"],"values":[142000,168500,121000,203000,246000,198000]},"status":{"labels":["Pending","Confirmed","Rejected","Cancelled","Completed"],"values":[3,18,6,9,276]}}</script>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
