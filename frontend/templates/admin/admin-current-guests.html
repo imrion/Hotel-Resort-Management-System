@@ -1,0 +1,22 @@
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Checked-in guests | Saltwind Resort Admin{% endblock %}
+{% block main_class %}admin-current-guests{% endblock %}
+{% block content %}
+<section class="current-guests" data-admin-checked-in-guests data-detail-url="{% url 'admin_booking_detail' %}">
+  <div class="page-head"><div><span class="eyebrow">Saltwind administration</span><h1>Checked-in guests</h1><p class="muted">Current stays, listed individually by stay record.</p></div><span class="badge badge--confirmed" data-current-guest-count>{{ checked_in_stays|length|default:0 }} checked in</span></div>
+  <div class="current-guests__list" data-current-guest-list>
+    {% for stay in checked_in_stays %}
+      {% if stay.stay_status == "CHECKED_IN" %}
+      <article class="current-guest card" data-guest-stay data-booking-id="{{ stay.booking_id }}" data-stay-id="{{ stay.stay_id }}">
+        <div class="current-guest__identity"><span class="current-guest__avatar" aria-hidden="true">{{ stay.guest_name|first|upper }}</span><div><h2>{{ stay.guest_name }}</h2><p>Booking #{{ stay.booking_id }} · Stay #{{ stay.stay_id }}</p></div><span class="badge badge--confirmed">Checked in</span></div>
+        <dl class="current-guest__details"><div><dt>Room</dt><dd>{{ stay.room_type }} · {{ stay.room_number }}</dd></div><div><dt>Check-in</dt><dd>{{ stay.check_in_at|default:"Not recorded" }}</dd></div><div><dt>Check-out</dt><dd>{{ stay.check_out|default:"Not specified" }}</dd></div><div><dt>Guests</dt><dd>{{ stay.guest_count|default:"—" }}</dd></div></dl>
+        <a class="btn btn--ghost btn--sm current-guest__details-link" href="{% url 'admin_booking_detail' %}?booking={{ stay.booking_id|urlencode }}&amp;stay={{ stay.stay_id|urlencode }}">Details</a>
+      </article>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <div class="empty-state current-guests__empty" data-current-guest-empty {% if checked_in_stays %}hidden{% endif %}><h2>No checked-in guests</h2><p>Guests appear here only while their stay status is <code>CHECKED_IN</code>. Confirmed bookings and checked-out stays are not active stays.</p></div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'js/admin-current-guests.js' %}" defer></script>{% endblock %}
