@@ -1,0 +1,11 @@
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Bills and payments | Saltwind Resort{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Saltwind administration</span><h1>Bills and payments</h1></div></div><div class="toolbar"><input type="search" placeholder="Search bills" aria-label="Search bills" data-filter-table="bl-t"><select aria-label="Filter" data-filter-table="bl-t" data-filter-col="4"><option value="">All</option><option>paid</option><option>unpaid</option></select></div><div class="table-wrap"><table id="bl-t"><thead><tr><th>Booking</th><th>Guest</th><th>Booking status</th><th class=num>Total (BDT)</th><th>Payment</th><th></th></tr></thead><tbody><tr><td>#1041</td><td>Nadia Karim</td><td><span class="badge badge--confirmed">Confirmed</span></td><td>19,500</td><td><span class="badge badge--unpaid">Unpaid</span></td><td><button class="btn btn--primary btn--sm" data-modal-open="pay-modal" data-record-id="1041" data-action="mark-paid" data-confirm-text="Mark booking #1041 as paid?">Mark paid</button></td></tr><tr><td>#1040</td><td>Sohel Rana</td><td><span class="badge badge--completed">Completed</span></td><td>2,500</td><td><span class="badge badge--paid">Paid</span></td><td><button class="btn btn--ghost btn--sm" data-modal-open="pay-modal" data-record-id="1040" data-action="refund-review" data-confirm-text="Paid transactions cannot be reversed from this screen. Review the refund policy first." disabled>Refund review required</button></td></tr><tr><td>#1042</td><td>Rahim Uddin</td><td><span class="badge badge--pending">Pending</span></td><td>8,800</td><td><span class="badge badge--unpaid">Unpaid</span></td><td><a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_detail' %}?booking=1042">Review</a></td></tr></tbody></table></div><div class="empty-state" data-empty-for="bl-t" hidden><h3>No bills found</h3><p class="muted">Change the search or payment filter.</p></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}
