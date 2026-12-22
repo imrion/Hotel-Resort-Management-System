@@ -1,0 +1,9 @@
+{% extends "base/guest_base.html" %}
+{% load static %}
+{% block title %}My orders | Saltwind Resort{% endblock %}
+{% block main_class %}{% endblock %}
+{% block main_attrs %}{% endblock %}
+{% block portal_title %}My orders{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">Your resort requests</span><h1>My orders</h1></div><a class="btn btn--primary" href="{% url 'guest_food_order' %}">Order food</a></div><div class="portal-note"><strong>Order status</strong><p>Only the resort backend can confirm or update order status. This page does not simulate fulfillment.</p></div><section class="portal-panel"><h2>Current orders</h2><div class="empty-state" data-orders-empty><h3>No current orders</h3><p>Orders associated with your stay will appear here after the ordering service is connected.</p><a class="btn btn--ghost" href="{% url 'guest_food_order' %}">Browse dining menu</a></div><div class="portal-grid" data-orders-list></div></section><section class="portal-panel"><h2>Order history</h2><div class="empty-state" data-orders-history><h3>No order history available</h3><p>Past orders will be shown when connected to your guest account.</p></div></section><section class="portal-note"><strong>Need help with an order?</strong><p>Use the resort's existing contact option from the <a href="{% url 'home' %}">public website</a>.</p></section>
+{% endblock %}
