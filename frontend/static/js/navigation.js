@@ -47,8 +47,14 @@
   });
   const here = new URL(location.href).pathname.replace(/\/$/, "");
   document.querySelectorAll("[data-nav] a, [data-sidebar] a").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (!href || href.startsWith("#")) {
+      a.removeAttribute("aria-current");
+      return;
+    }
     const target = new URL(a.href, location.href).pathname.replace(/\/$/, "");
     if (target === here || (!target && here.endsWith("/index.html")))
       a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
   });
 })();
