@@ -21,8 +21,8 @@
     <nav id="main-nav" class="site-nav" data-nav aria-label="Main">
       <a href="{% url 'home' %}">Home</a
       ><a href="{% url 'room_list' %}">Rooms</a
-      ><a href="{% url 'food_menu' %}">Dining</a> {% if user.is_authenticated %}
-      {% if has_active_stay %}<a href="{% url 'guest_dashboard' %}"
+      ><a href="{% url 'food_menu' as food_menu_url %}{{ food_menu_url|default:'#' }}">Dining</a> {% if user.is_authenticated %}
+      {% if has_active_stay %}<a href="{% url 'guest_dashboard' as guest_dashboard_url %}{{ guest_dashboard_url|default:'#' }}"
         >Guest Dashboard</a
       >{% endif %}
       <div class="dropdown profile-menu" data-dropdown>
@@ -38,10 +38,10 @@
           ><span>Account</span>
         </button>
         <div class="dropdown__menu" aria-label="Account menu">
-          <a href="{% url 'guest_profile' %}">My Profile</a>
-          <a href="{% url 'my_bookings' %}">My Bookings</a>
-          <a href="{% url 'payment_history' %}">Payments</a>
-          <form method="post" action="{% url 'logout' %}">
+          <a href="{% url 'guest_profile' as guest_profile_url %}{{ guest_profile_url|default:'#' }}">My Profile</a>
+          <a href="{% url 'my_bookings' as my_bookings_url %}{{ my_bookings_url|default:'#' }}">My Bookings</a>
+          <a href="{% url 'payment_history' as payment_history_url %}{{ payment_history_url|default:'#' }}">Payments</a>
+          <form method="post" action="{% url 'logout' as logout_url %}{{ logout_url|default:'#' }}">
             {% csrf_token %}<button class="dropdown__link" type="submit">
               Log out
             </button>
@@ -50,8 +50,8 @@
       </div>
       {% else %}
       <span class="site-nav__auth"
-        ><a class="btn btn--ghost btn--sm" href="{% url 'login' %}">Log in</a
-        ><a class="btn btn--primary btn--sm" href="{% url 'register' %}"
+        ><a class="btn btn--ghost btn--sm" href="{% url 'login' as login_url %}{{ login_url|default:'#' }}">Log in</a
+        ><a class="btn btn--primary btn--sm" href="{% url 'register' as register_url %}{{ register_url|default:'#' }}"
           >Create account</a
         ></span
       >
