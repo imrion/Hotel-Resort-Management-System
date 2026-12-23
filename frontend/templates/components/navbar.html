@@ -34,7 +34,7 @@
           aria-label="Open profile menu"
         >
           <span class="profile-menu__avatar" aria-hidden="true"
-            >{{ user.get_full_name|default:user.username|first|upper }}</span
+            >{{ user.get_full_name|default:user.email|first|upper }}</span
           ><span>Account</span>
         </button>
         <div class="dropdown__menu" aria-label="Account menu">
