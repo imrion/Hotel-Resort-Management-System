@@ -788,16 +788,12 @@
       });
       const list = cards[0]?.parentElement;
       if (list) sorted.forEach((card) => list.appendChild(card));
-      cards.forEach((c) => {
-        const range = c.dataset.booked || "";
-        const [bookedIn, bookedOut] = range.split("/");
-        const overlaps = Boolean(
-          checkIn &&
-          checkOut &&
-          bookedIn &&
-          checkIn < bookedOut &&
-          checkOut > bookedIn,
-        );
+      sorted.forEach((c) => {
+        const overlaps = (c.dataset.booked || "").split(";").some((range) => {
+          const [bookedIn, bookedOut] = range.split("/");
+          return Boolean(checkIn && checkOut && bookedIn && bookedOut &&
+            checkIn < bookedOut && checkOut > bookedIn);
+        });
         const unavailable = c.dataset.status === "maintenance" || overlaps;
         const ok =
           !unavailable &&

@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 from core.views import HomeView
-from rooms.views import RoomListView
+from rooms.views import RoomDetailView, RoomListView
 
 urlpatterns = [
     path('', HomeView.as_view(), name='home'),
@@ -25,6 +25,7 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path('bookings/', include('bookings.urls')),
     path('rooms/', RoomListView.as_view(), name='room_list'),
+    path('rooms/detail/', RoomDetailView.as_view(), name='room_detail'),
     path('foods/', include('foods.urls')),
     path('payments/', include('payments.urls')),
     path('services/', include('services.urls')),

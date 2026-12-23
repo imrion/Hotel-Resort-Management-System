@@ -1,5 +1,4 @@
-{% extends "base/public_base.html" %} {% load static %} {% block title %}Deluxe
-Sea View | Saltwind Resort{% endblock %} {% block page_css %}
+{% extends "base/public_base.html" %} {% load static %} {% block title %}{{ room.room_type }} | Saltwind Resort{% endblock %} {% block page_css %}
 <link rel="stylesheet" href="{% static 'css/home.css' %}" />
 {% endblock %} {% block content %}
 <div class="container section section--tight">
@@ -7,49 +6,38 @@ Sea View | Saltwind Resort{% endblock %} {% block page_css %}
     <ol class="breadcrumb">
       <li><a href="{% url 'home' %}">Home</a></li>
       <li><a href="{% url 'room_list' %}">Rooms</a></li>
-      <li aria-current="page">Deluxe Sea View</li>
+      <li aria-current="page">{{ room.room_type }}</li>
     </ol>
   </nav>
   <div class="grid" data-split>
     <div>
-      <img
-        class="thumb"
-        data-room-image
-        src="{% static 'img/room-2.svg' %}"
-        alt="Deluxe Sea View, room 204"
-        width="900"
-        height="600"
-      /><span class="eyebrow"
-        >Room <span data-room-number>204</span> ·
-        <span data-room-type>Deluxe</span></span
-      >
-      <h1 data-room-name>Deluxe Sea View</h1>
-      <p data-room-description>
-        A bright corner room facing the water, with a king bed, a writing desk
-        and a private balcony.
-      </p>
+      {% if room.image_url %}
+      <img class="thumb" src="{{ room.image_url }}" alt="{{ room.room_type }}" width="900" height="600" />
+      {% else %}
+      <img class="thumb" src="{% static 'img/room-1.svg' %}" alt="" width="900" height="600" />
+      {% endif %}
+      <span class="eyebrow">Room {{ room.room_number }} · {{ room.room_type }}</span>
+      <h1>{{ room.room_type }}</h1>
+      <p>{{ room.description }}</p>
       <dl class="summary">
         <dt>Sleeps</dt>
-        <dd data-room-capacity>2 guests</dd>
+        <dd>{{ room.capacity }} guests</dd>
         <dt>Meals</dt>
-        <dd data-room-meals>Breakfast included</dd>
+        <dd>{{ room.included_meals|default:"No meals listed" }}</dd>
       </dl>
     </div>
     <aside class="card bill">
       <p class="price">
-        <span data-room-price>BDT 4,000</span> <small>/ night</small>
+        <span>BDT {{ room.nightly_rate|floatformat:'-2' }}</span> <small>/ night</small>
       </p>
       <p class="muted" data-room-meal-note>
         Included meals follow the room meal plan and are not charged again as
         extra food.
       </p>
-      <a
-        class="btn btn--primary btn--block"
-        href="{% url 'booking_create' %}?room=204"
-        data-room-book
-        data-book-url="{% url 'booking_create' %}"
-        >Request this room</a
-      >
+      {% url 'booking_create' as booking_create_url %}
+      {% if booking_create_url %}
+      <a class="btn btn--primary btn--block" href="{{ booking_create_url }}?room={{ room.pk }}">Request this room</a>
+      {% endif %}
     </aside>
   </div>
 </div>
