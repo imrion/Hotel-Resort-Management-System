@@ -45,3 +45,5 @@ htmlcov/
 *.tmp
 *.bak
 
+# Project AI Context
+PROJECT_MASTER_CONTEXT.md
