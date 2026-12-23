@@ -77,7 +77,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="101"
       data-rate="2500"
     >
-      <a href="{% url 'room_detail' %}?room=101" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=101" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Warm garden single room with a neatly made bed"
@@ -86,7 +86,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=101">Garden Single</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=101">Garden Single</a></h3>
         <p class="room-card__meta">Room 101 &middot; sleeps 1</p>
         <div></div>
         <div class="room-card__foot">
@@ -97,11 +97,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=101"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=101"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=101"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=101"
             data-book-room
             >Reserve</a
           >
@@ -116,7 +116,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="112"
       data-rate="3200"
     >
-      <a href="{% url 'room_detail' %}?room=112" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=112" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Bright garden double room with twin beds"
@@ -125,7 +125,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=112">Garden Double</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=112">Garden Double</a></h3>
         <p class="room-card__meta">Room 112 &middot; sleeps 2</p>
         <div></div>
         <div class="room-card__foot">
@@ -136,11 +136,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=112"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=112"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=112"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=112"
             data-book-room
             >Reserve</a
           >
@@ -156,7 +156,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-booked="2026-12-12/2026-12-14"
       data-rate="4000"
     >
-      <a href="{% url 'room_detail' %}?room=204" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=204" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Deluxe sea view bedroom with a private balcony"
@@ -165,7 +165,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=204">Deluxe Sea View</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=204">Deluxe Sea View</a></h3>
         <p class="room-card__meta">Room 204 &middot; sleeps 2</p>
         <div><span class="badge badge--meal">Breakfast included</span></div>
         <div class="room-card__foot">
@@ -176,11 +176,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=204"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=204"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=204"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=204"
             data-book-room
             >Reserve</a
           >
@@ -196,7 +196,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-booked="2026-12-10/2026-12-13"
       data-rate="6500"
     >
-      <a href="{% url 'room_detail' %}?room=308" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=308" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Spacious corner deluxe resort suite"
@@ -205,7 +205,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=308">Corner Deluxe</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=308">Corner Deluxe</a></h3>
         <p class="room-card__meta">Room 308 &middot; sleeps 4</p>
         <div>
           <span class="badge badge--meal">Breakfast and dinner included</span>
@@ -218,11 +218,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=308"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=308"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=308"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=308"
             data-book-room
             >Reserve</a
           >
@@ -237,7 +237,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="115"
       data-rate="3500"
     >
-      <a href="{% url 'room_detail' %}?room=115" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=115" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1595576508898-0ad5c879a061?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Garden twin guest room with two beds"
@@ -246,7 +246,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=115">Garden Twin</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=115">Garden Twin</a></h3>
         <p class="room-card__meta">Room 115 &middot; sleeps 2</p>
         <div></div>
         <div class="room-card__foot">
@@ -257,11 +257,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=115"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=115"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=115"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=115"
             data-book-room
             >Reserve</a
           >
@@ -276,7 +276,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="118"
       data-rate="5800"
     >
-      <a href="{% url 'room_detail' %}?room=118" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=118" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Courtyard family room with a comfortable seating area"
@@ -285,7 +285,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=118">Courtyard Family</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=118">Courtyard Family</a></h3>
         <p class="room-card__meta">Room 118 &middot; sleeps 4</p>
         <div><span class="badge badge--meal">Breakfast included</span></div>
         <div class="room-card__foot">
@@ -296,11 +296,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=118"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=118"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=118"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=118"
             data-book-room
             >Reserve</a
           >
@@ -315,7 +315,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="207"
       data-rate="5200"
     >
-      <a href="{% url 'room_detail' %}?room=207" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=207" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Ocean balcony room with a coastal view"
@@ -324,7 +324,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=207">Ocean Balcony</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=207">Ocean Balcony</a></h3>
         <p class="room-card__meta">Room 207 &middot; sleeps 2</p>
         <div><span class="badge badge--meal">Breakfast included</span></div>
         <div class="room-card__foot">
@@ -335,11 +335,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=207"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=207"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=207"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=207"
             data-book-room
             >Reserve</a
           >
@@ -354,7 +354,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="212"
       data-rate="4300"
     >
-      <a href="{% url 'room_detail' %}?room=212" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=212" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Coast king room with a large double bed"
@@ -363,7 +363,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=212">Coast King</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=212">Coast King</a></h3>
         <p class="room-card__meta">Room 212 &middot; sleeps 2</p>
         <div></div>
         <div class="room-card__foot">
@@ -374,11 +374,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=212"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=212"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=212"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=212"
             data-book-room
             >Reserve</a
           >
@@ -393,7 +393,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="305"
       data-rate="7200"
     >
-      <a href="{% url 'room_detail' %}?room=305" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=305" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Family suite with a spacious lounge area"
@@ -402,7 +402,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=305">Family Suite</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=305">Family Suite</a></h3>
         <p class="room-card__meta">Room 305 &middot; sleeps 4</p>
         <div>
           <span class="badge badge--meal">Breakfast and dinner included</span>
@@ -415,11 +415,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=305"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=305"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=305"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=305"
             data-book-room
             >Reserve</a
           >
@@ -434,7 +434,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="312"
       data-rate="6900"
     >
-      <a href="{% url 'room_detail' %}?room=312" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=312" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Sunset deluxe room with warm interior details"
@@ -443,7 +443,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=312">Sunset Deluxe</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=312">Sunset Deluxe</a></h3>
         <p class="room-card__meta">Room 312 &middot; sleeps 3</p>
         <div><span class="badge badge--meal">Breakfast included</span></div>
         <div class="room-card__foot">
@@ -454,11 +454,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=312"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=312"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=312"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=312"
             data-book-room
             >Reserve</a
           >
@@ -473,7 +473,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-room-id="410"
       data-rate="3800"
     >
-      <a href="{% url 'room_detail' %}?room=410" tabindex="-1"
+      <a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=410" tabindex="-1"
         ><img
           src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
           alt="Garden twin plus room with a bright modern interior"
@@ -482,7 +482,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
           loading="lazy"
       /></a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room=410">Garden Twin Plus</a></h3>
+        <h3><a href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=410">Garden Twin Plus</a></h3>
         <p class="room-card__meta">Room 410 &middot; sleeps 2</p>
         <div></div>
         <div class="room-card__foot">
@@ -493,11 +493,11 @@ Saltwind Resort{% endblock %} {% block page_css %}
             ></span
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'room_detail' %}?room=410"
+            href="{% url 'room_detail' as room_detail_url %}{{ room_detail_url|default:'#' }}?room=410"
             >Details</a
           ><a
             class="btn btn--primary btn--sm"
-            href="{% url 'booking_create' %}?room=410"
+            href="{% url 'booking_create' as booking_create_url %}{{ booking_create_url|default:'#' }}?room=410"
             data-book-room
             >Reserve</a
           >

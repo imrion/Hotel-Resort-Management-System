@@ -16,12 +16,15 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from core.views import HomeView
+from rooms.views import RoomListView
 
 urlpatterns = [
+    path('', HomeView.as_view(), name='home'),
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
     path('bookings/', include('bookings.urls')),
-    path('rooms/', include('rooms.urls')),
+    path('rooms/', RoomListView.as_view(), name='room_list'),
     path('foods/', include('foods.urls')),
     path('payments/', include('payments.urls')),
     path('services/', include('services.urls')),

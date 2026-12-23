@@ -12,8 +12,8 @@
         <h3>Guests</h3>
         <ul>
           <li><a href="{% url 'room_list' %}">Browse rooms</a></li>
-          <li><a href="{% url 'food_menu' %}">Dining menu</a></li>
-          <li><a href="{% url 'my_bookings' %}">My bookings</a></li>
+          <li><a href="{% url 'food_menu' as food_menu_url %}{{ food_menu_url|default:'#' }}">Dining menu</a></li>
+          <li><a href="{% url 'my_bookings' as my_bookings_url %}{{ my_bookings_url|default:'#' }}">My bookings</a></li>
         </ul>
       </div>
       <div class="footer-contact">
