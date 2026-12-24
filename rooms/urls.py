@@ -1,5 +1,8 @@
 from django.urls import path
 
-app_name = 'rooms'
+from .views import RoomDetailView, RoomListView
 
-urlpatterns = []
+urlpatterns = [
+    path('', RoomListView.as_view(), name='room_list'),
+    path('detail/', RoomDetailView.as_view(), name='room_detail'),
+]
