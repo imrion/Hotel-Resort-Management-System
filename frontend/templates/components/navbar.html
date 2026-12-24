@@ -1,4 +1,4 @@
-{% load static %}
+{% load static guest_navigation %}
 <header class="site-header">
   <div class="container site-header__in">
     <a class="brand" href="{% url 'home' %}"
@@ -18,47 +18,56 @@
     >
       <span></span>
     </button>
-    <nav id="main-nav" class="site-nav" data-nav aria-label="Main">
-      <a href="{% url 'home' %}">Home</a
-      ><a href="{% url 'room_list' %}">Rooms</a
-      ><a href="{% url 'food_menu' as food_menu_url %}{{ food_menu_url|default:'#' }}">Dining</a> {% if user.is_authenticated %}
-      {% if has_active_stay %}<a href="{% url 'guest_dashboard' as guest_dashboard_url %}{{ guest_dashboard_url|default:'#' }}"
-        >Guest Dashboard</a
-      >{% endif %}
-      <div class="dropdown profile-menu" data-dropdown>
-        <button
-          class="dropdown__btn profile-menu__button"
-          data-dropdown-btn
-          aria-expanded="false"
-          aria-haspopup="true"
-          aria-label="Open profile menu"
-        >
-          <span class="profile-menu__avatar" aria-hidden="true"
-            >{{ user.get_full_name|default:user.email|first|upper }}</span
-          ><span>Account</span>
-        </button>
-        <div class="dropdown__menu" aria-label="Account menu">
-          <a href="{% url 'guest_profile' as guest_profile_url %}{{ guest_profile_url|default:'#' }}">My Profile</a>
-          <a href="{% url 'my_bookings' as my_bookings_url %}{{ my_bookings_url|default:'#' }}">My Bookings</a>
-          <a href="{% url 'payment_history' as payment_history_url %}{{ payment_history_url|default:'#' }}">Payments</a>
-          <form method="post" action="{% url 'logout' as logout_url %}{{ logout_url|default:'#' }}">
-            {% csrf_token %}<button class="dropdown__link" type="submit">
-              Log out
-            </button>
-          </form>
+    <nav id="main-nav" class="site-nav" data-nav data-django-navbar aria-label="Main">
+      <a href="{% url 'home' %}">Home</a>
+      <a href="{% url 'room_list' %}">Rooms</a>
+      <a href="{% url 'food_menu' %}">Dining</a>
+      <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}">Book now</a>
+      {% if not user.is_authenticated %}
+      {% url 'login' as login_url %}
+      {% url 'register' as register_url %}
+      <span class="site-nav__auth">
+        {% if login_url %}<a class="btn btn--ghost btn--sm" href="{{ login_url }}">Log in</a>
+        {% else %}<button class="btn btn--ghost btn--sm" type="button" disabled>Log in</button>{% endif %}
+        {% if register_url %}<a class="btn btn--primary btn--sm" href="{{ register_url }}">Create account</a>
+        {% else %}<button class="btn btn--primary btn--sm" type="button" disabled>Create account</button>{% endif %}
+      </span>
+      {% elif user.is_staff or user.is_superuser %}
+        {# Django admin sessions do not select an application dashboard. #}
+      {% elif user.role == 'ADMIN' %}
+        {% url 'admin_dashboard' as admin_dashboard_url %}
+        {% if admin_dashboard_url %}<a class="btn btn--ghost btn--sm" href="{{ admin_dashboard_url }}">Admin dashboard</a>{% endif %}
+      {% elif user.role == 'CUSTOMER' %}
+        {% url 'guest_dashboard' as guest_dashboard_url %}
+        {% if guest_dashboard_url %}
+          {% has_eligible_guest_stay user as eligible_stay %}
+          {% if eligible_stay %}<a href="{{ guest_dashboard_url }}">Guest Dashboard</a>{% endif %}
+        {% endif %}
+        <div class="dropdown profile-menu" data-dropdown>
+          <button type="button" class="dropdown__btn profile-menu__button" data-dropdown-btn
+            aria-expanded="false" aria-haspopup="true" aria-label="Open profile menu">
+            <span class="profile-menu__avatar" aria-hidden="true">{{ user.get_full_name|default:user.email|first|upper }}</span>
+            <span>Account</span>
+          </button>
+          <div class="dropdown__menu" aria-label="Account menu">
+            {% url 'guest_profile' as profile_url %}
+            {% url 'my_bookings' as bookings_url %}
+            {% url 'payment_history' as payments_url %}
+            {% url 'logout' as logout_url %}
+            {% if profile_url %}<a href="{{ profile_url }}">My Profile</a>{% endif %}
+            {% if bookings_url %}<a href="{{ bookings_url }}">My Bookings</a>{% endif %}
+            {% if payments_url %}<a href="{{ payments_url }}">Payments</a>{% endif %}
+            {% if logout_url %}
+            <form method="post" action="{{ logout_url }}">
+              {% csrf_token %}<button class="dropdown__link" type="submit">Log out</button>
+            </form>
+            {% endif %}
+            {% if not profile_url and not bookings_url and not payments_url and not logout_url %}
+            <p class="profile-menu__preview">Account options are not available yet.</p>
+            {% endif %}
+          </div>
         </div>
-      </div>
-      {% else %}
-      <span class="site-nav__auth"
-        ><a class="btn btn--ghost btn--sm" href="{% url 'login' as login_url %}{{ login_url|default:'#' }}">Log in</a
-        ><a class="btn btn--primary btn--sm" href="{% url 'register' as register_url %}{{ register_url|default:'#' }}"
-          >Create account</a
-        ></span
-      >
       {% endif %}
-      <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}"
-        >Book now</a
-      >
     </nav>
   </div>
 </header>
