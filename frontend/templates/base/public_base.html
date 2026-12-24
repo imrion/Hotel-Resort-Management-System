@@ -3,5 +3,6 @@
 {% endblock %} {% block shell %}
 <a class="skip" href="#main">Skip to content</a>
 {% include "components/navbar.html" %}
+{% if messages %}<div class="container" aria-live="polite">{% for message in messages %}<div class="alert alert--{{ message.tags|default:'info' }}" role="status">{{ message }}</div>{% endfor %}</div>{% endif %}
 <main id="main">{% block content %}{% endblock %}</main>
 {% include "components/footer.html" %} {% endblock %}

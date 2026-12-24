@@ -6,6 +6,7 @@ from django.utils import timezone
 from unittest.mock import patch
 
 from bookings.models import Booking, Stay
+from accounts.forms import CustomerRegistrationForm
 from bookings.templatetags.guest_navigation import has_eligible_guest_stay
 from rooms.models import Room
 
@@ -79,6 +80,11 @@ class PublicNavbarTests(TestCase):
         self.client.force_login(self.customer)
         nav = self.navbar()
         self.assertIn('Open profile menu', nav)
+        self.assertIn('My Profile <span>(coming soon)</span>', nav)
+        self.assertIn('My Bookings <span>(coming soon)</span>', nav)
+        self.assertIn('action="/accounts/logout/"', nav)
+        self.assertIn('method="post"', nav)
+        self.assertIn('csrfmiddlewaretoken', nav)
         self.assertNotIn('Guest Dashboard', nav)
         self.assertNotIn('Admin dashboard', nav)
         self.client.force_login(self.admin)
@@ -136,3 +142,83 @@ class PublicNavbarTests(TestCase):
             self.assertIn('Guest Dashboard', self.navbar())
             Booking.objects.filter(pk=booking.pk).update(status=Booking.Status.CANCELLED)
             self.assertNotIn('Guest Dashboard', self.navbar())
+
+
+class CustomerRegistrationTests(TestCase):
+    register_url = '/accounts/register/'
+
+    def valid_data(self, **overrides):
+        return {
+            'email': 'new-customer@example.com',
+            'first_name': 'New',
+            'last_name': 'Customer',
+            'phone': '01234567890',
+            'password1': 'Correct-Horse-Battery-92!',
+            'password2': 'Correct-Horse-Battery-92!',
+            **overrides,
+        }
+
+    def test_registration_creates_hashed_customer_logs_in_and_redirects_home(self):
+        response = self.client.post(self.register_url, self.valid_data())
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        user = User.objects.get(email='new-customer@example.com')
+        self.assertEqual(user.role, User.Role.CUSTOMER)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertNotEqual(user.password, 'Correct-Horse-Battery-92!')
+        self.assertTrue(user.check_password('Correct-Horse-Battery-92!'))
+        self.assertEqual(int(self.client.session['_auth_user_id']), user.pk)
+        self.assertContains(self.client.get(reverse('home')), 'Your Saltwind account is ready')
+        nav = self.client.get(reverse('home')).content.decode().split('<nav id="main-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('Open profile menu', nav)
+        self.assertNotIn('Guest Dashboard', nav)
+
+    def test_invalid_password_and_confirmation_are_rejected(self):
+        mismatch = self.client.post(self.register_url, self.valid_data(password2='Different-Password-92!'))
+        self.assertEqual(mismatch.status_code, 400)
+        self.assertContains(mismatch, 'The two password fields didn’t match', status_code=400)
+        for password in ('12345678', 'password', 'short'):
+            with self.subTest(password=password):
+                response = self.client.post(self.register_url, self.valid_data(
+                    email=f'{password}@example.com', password1=password, password2=password,
+                ))
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(User.objects.filter(email=f'{password}@example.com').exists())
+
+    def test_duplicate_email_case_insensitive_is_rejected(self):
+        User.objects.create_user('new-customer@example.com', 'Existing-Password-92!')
+        response = self.client.post(self.register_url, self.valid_data(email='NEW-CUSTOMER@EXAMPLE.COM'))
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'An account with this email already exists.', status_code=400)
+        self.assertEqual(User.objects.filter(email__iexact='new-customer@example.com').count(), 1)
+
+    def test_logout_ends_session_and_redirects_home(self):
+        self.client.force_login(User.objects.create_user('logout@example.com', 'Logout-Password-92!'))
+        response = self.client.post(reverse('accounts:logout'))
+        self.assertRedirects(response, reverse('home'))
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertNotIn('Open profile menu', self.client.get(reverse('home')).content.decode())
+
+    def test_registration_page_and_authenticated_customer_redirect(self):
+        response = self.client.get(self.register_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="email"')
+        self.assertNotContains(response, 'name="username"')
+        self.client.force_login(User.objects.create_user('already@example.com', 'Already-Password-92!'))
+        self.assertRedirects(self.client.get(self.register_url), reverse('home'))
+
+    def test_anonymous_nav_create_account_link_opens_registration(self):
+        home = self.client.get(reverse('home'))
+        registration_url = reverse('accounts:register')
+        self.assertContains(home, f'href="{registration_url}"')
+        response = self.client.get(registration_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Create your account')
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_authenticated_customer_nav_does_not_show_create_account_link(self):
+        customer = User.objects.create_user('nav-customer@example.com', 'Password-for-nav-92!')
+        self.client.force_login(customer)
+        home = self.client.get(reverse('home'))
+        self.assertNotContains(home, f'href="{reverse("accounts:register")}"')
+        self.assertContains(home, 'Open profile menu')
