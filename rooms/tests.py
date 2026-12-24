@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from accounts.models import User
+from bookings.models import Booking
 
 from .models import Room
 
@@ -81,3 +82,80 @@ class RoomImageUploadTests(TestCase):
             image_url='https://example.com/room.png',
         )
         self.assertContains(self.client.get(reverse('room_list')), room.image_url)
+
+
+class RoomFilterTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('guest@example.com', password='test-password')
+        self.rooms = [
+            Room.objects.create(room_number=str(i), room_type=kind, capacity=capacity, nightly_rate=rate)
+            for i, (kind, capacity, rate) in enumerate([
+                ('Single', 1, 1000), ('Deluxe', 4, 4000), ('Single', 2, 2000),
+            ], 1)
+        ]
+        Room.objects.create(room_number='closed', room_type='Closed', capacity=8, nightly_rate=10,
+                            operational_status=Room.OperationalStatus.INACTIVE)
+        self.url = reverse('room_filter')
+
+    def ids(self, **params):
+        response = self.client.get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return [room['id'] for room in response.json()['rooms']]
+
+    def test_type_capacity_and_sort(self):
+        a, b, c = self.rooms
+        self.assertEqual(self.ids(), [a.pk, b.pk, c.pk])
+        self.assertEqual(self.ids(room_type='single'), [a.pk, c.pk])
+        self.assertEqual(self.ids(guests=2), [b.pk, c.pk])
+        self.assertEqual(self.ids(room_sort='price-low'), [a.pk, c.pk, b.pk])
+        self.assertEqual(self.ids(room_sort='price-high'), [b.pk, c.pk, a.pk])
+        self.assertEqual(self.ids(room_sort='capacity'), [b.pk, c.pk, a.pk])
+        self.assertEqual(self.ids(room_type='single', guests=2, room_sort='price-high'), [c.pk])
+        self.assertEqual(self.ids(room_type='single', guests=4), [])
+
+    def test_confirmed_overlap_and_adjacent_dates(self):
+        room = self.rooms[0]
+        Booking.objects.create(customer=self.user, room=room, check_in='2027-01-10',
+                               check_out='2027-01-12', guest_count=1, nightly_rate_snapshot=1000,
+                               status=Booking.Status.CONFIRMED)
+        Booking.objects.create(customer=self.user, room=self.rooms[1], check_in='2027-01-10',
+                               check_out='2027-01-12', guest_count=1, nightly_rate_snapshot=4000,
+                               status=Booking.Status.PENDING)
+        self.assertEqual(self.ids(check_in='2027-01-11', check_out='2027-01-13'),
+                         [self.rooms[1].pk, self.rooms[2].pk])
+        self.assertIn(room.pk, self.ids(check_in='2027-01-12', check_out='2027-01-13'))
+        self.assertIn(room.pk, self.ids(check_in='2027-01-09', check_out='2027-01-10'))
+        self.assertEqual(self.ids(room_type='single', guests=2, check_in='2027-01-11',
+                                  check_out='2027-01-13'), [self.rooms[2].pk])
+
+    def test_invalid_inputs(self):
+        for params in [
+            {'check_in': 'bad'}, {'check_in': '2027-01-10'},
+            {'check_in': '2027-01-12', 'check_out': '2027-01-10'},
+            {'check_in': '2027-01-10', 'check_out': '2027-01-10'},
+            {'guests': 0}, {'guests': 'abc'}, {'room_type': 'missing'},
+            {'room_sort': 'unknown'}, {'page': 0}, {'page': 999},
+        ]:
+            with self.subTest(params=params):
+                response = self.client.get(self.url, params)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('errors', response.json())
+
+    def test_pagination_and_html(self):
+        for i in range(4, 9):
+            Room.objects.create(room_number=str(i), room_type='Single', capacity=2, nightly_rate=100)
+        first = self.client.get(self.url).json()
+        second = self.client.get(self.url, {'page': first['next_page']}).json()
+        self.assertEqual(len(first['rooms']), 6)
+        self.assertTrue(first['has_more'])
+        self.assertEqual(len(second['rooms']), 2)
+        self.assertFalse(second['has_more'])
+        self.assertIn('data-room', first['rooms'][0]['html'])
+        self.assertFalse(set(r['id'] for r in first['rooms']) & set(r['id'] for r in second['rooms']))
+
+    def test_page_preserves_selection_and_empty_state(self):
+        response = self.client.get(reverse('room_list'), {'room_type': 'single', 'room_sort': 'price-high'})
+        self.assertContains(response, 'value="single" selected')
+        self.assertContains(response, 'value="price-high" selected')
+        self.assertContains(response, 'data-filter-url="' + self.url + '"')
+        self.assertContains(self.client.get(reverse('room_list'), {'guests': 99}), 'No rooms match those filters')
