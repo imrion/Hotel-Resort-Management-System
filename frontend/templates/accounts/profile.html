@@ -1,8 +1,52 @@
-{% extends "base/public_base.html" %} {% load static %} {% block title %}My
-profile | Saltwind Resort{% endblock %} {% block page_css %}<link
-  rel="stylesheet"
-  href="{% static 'css/profile.css' %}"
-/>{% endblock %} {% block content %}{% include "components/profile_content.html"
-%}{% endblock %} {% block extra_js %}
-<script src="{% static 'js/profile.js' %}" defer></script>
+{% extends "base/public_base.html" %}
+{% load static %}
+{% block title %}My profile | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/profile.css' %}" />{% endblock %}
+{% block content %}
+<section class="profile-page container section section--tight">
+  <div class="page-head profile-page__head">
+    <div>
+      <span class="eyebrow">Your Saltwind account</span>
+      <h1>My profile</h1>
+      <p class="muted">Review and update the contact details associated with your account.</p>
+    </div>
+    <span class="badge badge--pending">Registered customer</span>
+  </div>
+  <div class="profile-card card">
+    <div class="profile-card__identity">
+      <span class="profile-avatar" aria-hidden="true">{{ user.get_full_name|default:user.email|first|upper }}</span>
+      <div>
+        <h2>{{ user.get_full_name|default:user.email }}</h2>
+        <p class="muted">{{ user.email }}</p>
+      </div>
+    </div>
+    <form class="profile-editor" method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="field">
+        <label for="{{ form.first_name.id_for_label }}">First name</label>
+        {{ form.first_name }}
+        {% for error in form.first_name.errors %}<p class="field__error" role="alert">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="{{ form.last_name.id_for_label }}">Last name</label>
+        {{ form.last_name }}
+        {% for error in form.last_name.errors %}<p class="field__error" role="alert">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="profile-email">Email</label>
+        <input id="profile-email" type="email" value="{{ user.email }}" autocomplete="email" readonly />
+        <p class="field__hint">Email address cannot be changed here.</p>
+      </div>
+      <div class="field">
+        <label for="{{ form.phone.id_for_label }}">Phone</label>
+        {{ form.phone }}
+        {% for error in form.phone.errors %}<p class="field__error" role="alert">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="profile-card__actions">
+        <button class="btn btn--primary" type="submit">Save profile</button>
+      </div>
+    </form>
+  </div>
+</section>
 {% endblock %}

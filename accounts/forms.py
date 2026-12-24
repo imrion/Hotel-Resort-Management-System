@@ -60,3 +60,14 @@ class CustomerAuthenticationForm(AuthenticationForm):
         super().confirm_login_allowed(user)
         if user.role != User.Role.CUSTOMER:
             raise ValidationError('These credentials cannot access customer sign-in.', code='invalid_login')
+
+
+class CustomerProfileForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ('first_name', 'last_name', 'phone')
+        widgets = {
+            'first_name': forms.TextInput(attrs={'autocomplete': 'given-name'}),
+            'last_name': forms.TextInput(attrs={'autocomplete': 'family-name'}),
+            'phone': forms.TelInput(attrs={'autocomplete': 'tel'}),
+        }

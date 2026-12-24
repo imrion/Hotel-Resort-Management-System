@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.views import View
 
-from .forms import CustomerAuthenticationForm, CustomerRegistrationForm
+from .forms import CustomerAuthenticationForm, CustomerProfileForm, CustomerRegistrationForm
 from .models import User
 
 
@@ -45,3 +47,26 @@ class CustomerRegistrationView(View):
 
 class CustomerLogoutView(LogoutView):
     next_page = 'home'
+
+
+class CustomerProfileView(LoginRequiredMixin, View):
+    template_name = 'accounts/profile.html'
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+        if request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': CustomerProfileForm(instance=request.user)})
+
+    def post(self, request):
+        form = CustomerProfileForm(request.POST, instance=request.user)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+        form.save()
+        messages.success(request, 'Your profile has been updated.', extra_tags='account')
+        return redirect('accounts:profile')

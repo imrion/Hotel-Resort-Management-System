@@ -50,7 +50,7 @@
             <span>Account</span>
           </button>
           <div class="dropdown__menu" aria-label="Account menu">
-            <button class="dropdown__link" type="button" disabled aria-disabled="true">My Profile <span>(coming soon)</span></button>
+            <a class="dropdown__link" href="{% url 'accounts:profile' %}">My Profile</a>
             <button class="dropdown__link" type="button" disabled aria-disabled="true">My Bookings <span>(coming soon)</span></button>
             <form method="post" action="{% url 'accounts:logout' %}">
               {% csrf_token %}<button class="dropdown__link" type="submit">Log out</button>

@@ -81,7 +81,7 @@ class PublicNavbarTests(TestCase):
         self.client.force_login(self.customer)
         nav = self.navbar()
         self.assertIn('Open profile menu', nav)
-        self.assertIn('My Profile <span>(coming soon)</span>', nav)
+        self.assertIn(f'href="{reverse("accounts:profile")}"', nav)
         self.assertIn('My Bookings <span>(coming soon)</span>', nav)
         self.assertIn('action="/accounts/logout/"', nav)
         self.assertIn('method="post"', nav)
@@ -320,5 +320,86 @@ class CustomerLoginTests(TestCase):
 
     def test_forbidden_page_uses_custom_403(self):
         response = custom_403(RequestFactory().get('/forbidden/'), PermissionError('forbidden'))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+
+
+class CustomerProfileTests(TestCase):
+    profile_url = '/accounts/profile/'
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            'profile-customer@example.com',
+            'Profile-Password-92!',
+            first_name='Amina',
+            last_name='Rahman',
+            phone='01700000000',
+        )
+
+    def test_profile_requires_login(self):
+        response = self.client.get(self.profile_url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.profile_url}')
+
+    def test_profile_displays_only_authenticated_customer_data(self):
+        other = User.objects.create_user(
+            'other-customer@example.com', 'Other-Password-92!', first_name='Other', last_name='Person',
+        )
+        self.client.force_login(self.customer)
+        response = self.client.get(self.profile_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Amina')
+        self.assertContains(response, 'Rahman')
+        self.assertContains(response, self.customer.email)
+        self.assertContains(response, '01700000000')
+        self.assertNotContains(response, other.email)
+        self.assertNotIn('email', response.context['form'].fields)
+        self.assertContains(response, 'readonly')
+
+    def test_customer_can_update_only_own_editable_fields(self):
+        other = User.objects.create_user(
+            'other-customer@example.com', 'Other-Password-92!', first_name='Other', last_name='Person',
+            phone='01800000000',
+        )
+        self.client.force_login(self.customer)
+        response = self.client.post(self.profile_url, {
+            'first_name': 'Amina Updated',
+            'last_name': 'Karim',
+            'phone': '01911111111',
+            'user_id': other.pk,
+            'email': other.email,
+            'role': User.Role.ADMIN,
+        })
+        self.assertRedirects(response, reverse('accounts:profile'))
+        self.customer.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual(
+            (self.customer.first_name, self.customer.last_name, self.customer.phone),
+            ('Amina Updated', 'Karim', '01911111111'),
+        )
+        self.assertEqual(self.customer.email, 'profile-customer@example.com')
+        self.assertEqual(self.customer.role, User.Role.CUSTOMER)
+        self.assertEqual((other.first_name, other.last_name, other.phone), ('Other', 'Person', '01800000000'))
+
+    def test_invalid_profile_values_are_not_saved(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(self.profile_url, {
+            'first_name': 'N' * 151,
+            'last_name': 'Changed',
+            'phone': '1' * 33,
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'Ensure this value has at most 150 characters', status_code=400)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.first_name, 'Amina')
+        self.assertEqual(self.customer.last_name, 'Rahman')
+        self.assertEqual(self.customer.phone, '01700000000')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_non_customer_cannot_access_customer_profile(self):
+        admin = User.objects.create_user(
+            'profile-admin@example.com', 'Profile-Admin-92!', role=User.Role.ADMIN,
+        )
+        self.client.force_login(admin)
+        response = self.client.get(self.profile_url)
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, 'You do not have access to this page', status_code=403)
