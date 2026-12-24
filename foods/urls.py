@@ -1,5 +1,7 @@
 from django.urls import path
 
-app_name = 'foods'
+from .views import FoodMenuView
 
-urlpatterns = []
+urlpatterns = [
+    path('menu/', FoodMenuView.as_view(), name='food_menu'),
+]

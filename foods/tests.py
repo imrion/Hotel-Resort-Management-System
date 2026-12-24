@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.urls import reverse
 from django.db import IntegrityError, transaction
 from datetime import date
 
@@ -56,3 +57,38 @@ class FoodModelTests(TestCase):
                 FoodOrderItem.objects.create(
                     order=order, food=food, quantity=0, unit_price_snapshot='90.00',
                 )
+
+
+class PublicFoodMenuTests(TestCase):
+    def test_admin_changes_are_reflected_on_public_menu(self):
+        admin = User.objects.create_superuser(
+            email='food-admin@example.com', password='test-password',
+        )
+        self.client.force_login(admin)
+        data = {
+            'name': 'Garden Soup',
+            'category': 'Soup',
+            'description': 'Seasonal vegetables',
+            'price': '250.00',
+            'is_available': 'on',
+        }
+        response = self.client.post(reverse('admin:foods_food_add'), data)
+        self.assertEqual(response.status_code, 302)
+        food = Food.objects.get(name='Garden Soup')
+        menu = reverse('food_menu')
+        self.assertContains(self.client.get(menu), 'Garden Soup')
+        self.assertContains(self.client.get(menu, {'category': 'Soup'}), 'Garden Soup')
+        self.assertNotContains(self.client.get(menu, {'category': 'Dessert'}), 'Garden Soup')
+
+        data.update(name='Seasonal Soup', price='325.00')
+        response = self.client.post(reverse('admin:foods_food_change', args=[food.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        self.assertContains(self.client.get(menu), 'Seasonal Soup')
+        self.assertContains(self.client.get(menu), '325')
+
+        data.pop('is_available')
+        response = self.client.post(reverse('admin:foods_food_change', args=[food.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get(menu)
+        self.assertNotContains(response, 'Seasonal Soup')
+        self.assertContains(response, 'No dishes available')
