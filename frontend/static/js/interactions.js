@@ -1193,3 +1193,47 @@
     );
   }
 })();
+
+/* Public dining filters enhance the existing GET form. */
+(() => {
+  const form = document.querySelector(".dining-page .dining-filter");
+  const grid = document.querySelector(".dining-page .dish-grid");
+  const select = form?.querySelector('[name="category"]');
+  if (!form || !grid || !select || !window.fetch || !window.AbortController) return;
+
+  let pending;
+  const loadCategory = async (url, updateHistory) => {
+    pending?.abort();
+    const controller = new AbortController();
+    pending = controller;
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: "text/html" },
+      });
+      if (!response.ok) throw new Error("Menu request failed");
+      const page = new DOMParser().parseFromString(await response.text(), "text/html");
+      const result = page.querySelector(".dining-page .dish-grid");
+      if (!result) throw new Error("Menu results unavailable");
+      grid.innerHTML = result.innerHTML;
+      if (updateHistory && url.href !== location.href) history.pushState({}, "", url);
+    } catch (error) {
+      if (error.name !== "AbortError") location.assign(url.href);
+    }
+  };
+
+  const submitFilter = (event) => {
+    event?.preventDefault();
+    const url = new URL(location.href);
+    if (select.value) url.searchParams.set("category", select.value);
+    else url.searchParams.delete("category");
+    loadCategory(url, true);
+  };
+  select.addEventListener("change", () => submitFilter());
+  form.addEventListener("submit", submitFilter);
+  window.addEventListener("popstate", () => {
+    const url = new URL(location.href);
+    select.value = url.searchParams.get("category") || "";
+    loadCategory(url, false);
+  });
+})();
