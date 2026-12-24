@@ -607,7 +607,6 @@ tbody tr:hover {
     opacity 0.28s ease,
     visibility 0.28s ease;
 }
-html.page-entering .page-loader,
 html.page-leaving .page-loader {
   opacity: 1;
   visibility: visible;

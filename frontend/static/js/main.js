@@ -55,80 +55,62 @@ if (editKey) {
   if (submit) submit.textContent = "Save changes";
 }
 
-// Keep a small branded veil on screen while same-site pages are changing.
+// Show the transition only while a native navigation is still pending.
 (() => {
   const loader = document.querySelector(".page-loader");
   if (!loader) return;
   const root = document.documentElement;
-  let transitionStarted = performance.now();
-  let navigating = false;
-  const showLoader = () => {
-    if (navigating) return;
-    navigating = true;
-    root.classList.add("page-leaving");
-    loader.setAttribute("aria-hidden", "false");
-  };
-  const hideLoader = () => {
-    const remaining = Math.max(
-      0,
-      360 - (performance.now() - transitionStarted),
-    );
-    window.setTimeout(() => {
-      root.classList.remove("page-entering", "page-leaving");
-      loader.setAttribute("aria-hidden", "true");
-      navigating = false;
-    }, remaining);
-  };
+  let timer;
 
-  document.addEventListener("DOMContentLoaded", hideLoader, { once: true });
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
+  const resetLoader = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
     root.classList.remove("page-entering", "page-leaving");
     loader.setAttribute("aria-hidden", "true");
-    navigating = false;
-  });
+  };
+
+  const scheduleLoader = (event) => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (event.defaultPrevented) return;
+      root.classList.add("page-leaving");
+      loader.setAttribute("aria-hidden", "false");
+    }, 250);
+  };
 
   document.addEventListener("click", (event) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    const link = event.target.closest("a[href]");
-    if (
-      !link ||
-      link.hasAttribute("download") ||
-      (link.target && link.target !== "_self") ||
-      link.relList.contains("external")
-    )
-      return;
+    if (event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.("a[href]");
+    if (!link || link.hasAttribute("download") ||
+      (link.target && link.target !== "_self") || link.relList.contains("external")) return;
+    const href = link.getAttribute("href");
+    if (!href || href.startsWith("#")) return;
     let destination;
     try {
       destination = new URL(link.href, location.href);
     } catch {
       return;
     }
-    if (
-      !["http:", "https:"].includes(destination.protocol) ||
-      destination.origin !== location.origin
-    )
-      return;
-    if (
-      destination.pathname === location.pathname &&
-      destination.search === location.search
-    )
-      return;
-    event.preventDefault();
-    showLoader();
-    window.setTimeout(() => location.assign(destination.href), 170);
+    if (!["http:", "https:"].includes(destination.protocol) ||
+      destination.origin !== location.origin ||
+      (destination.pathname === location.pathname && destination.search === location.search)) return;
+    // Let the browser navigate immediately. Fast responses never show the loader.
+    scheduleLoader(event);
   });
 
   document.addEventListener("submit", (event) => {
-    if (event.defaultPrevented || event.target.matches("[data-demo]")) return;
-    showLoader();
+    const form = event.target;
+    if (event.defaultPrevented || form.matches("[data-demo]") ||
+      (form.target && form.target !== "_self") || form.method === "dialog") return;
+    scheduleLoader(event);
   });
+
+  window.addEventListener("pagehide", resetLoader);
+  window.addEventListener("pageshow", resetLoader);
+  window.addEventListener("focus", resetLoader);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") resetLoader();
+  });
+  resetLoader();
 })();
