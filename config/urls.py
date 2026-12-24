@@ -20,6 +20,9 @@ from django.conf.urls.static import static
 from django.urls import include, path
 from core.views import HomeView
 
+handler403 = 'core.views.custom_403'
+handler404 = 'core.views.custom_404'
+
 urlpatterns = [
     path('', HomeView.as_view(), name='home'),
     path('admin/', admin.site.urls),
