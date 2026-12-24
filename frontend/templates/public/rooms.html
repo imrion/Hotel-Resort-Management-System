@@ -79,7 +79,9 @@ Saltwind Resort{% endblock %} {% block page_css %}
       data-booked="{% for booking in room.confirmed_bookings %}{{ booking.check_in|date:'Y-m-d' }}/{{ booking.check_out|date:'Y-m-d' }}{% if not forloop.last %};{% endif %}{% endfor %}"
     >
       <a href="{% url 'room_detail' %}?room={{ room.pk }}" tabindex="-1">
-        {% if room.image_url %}
+        {% if room.image %}
+        <img src="{{ room.image.url }}" alt="{{ room.room_type }}" width="600" height="400" loading="lazy" />
+        {% elif room.image_url %}
         <img src="{{ room.image_url }}" alt="{{ room.room_type }}" width="600" height="400" loading="lazy" />
         {% else %}
         <img src="{% static 'img/room-1.svg' %}" alt="" width="600" height="400" loading="lazy" />
