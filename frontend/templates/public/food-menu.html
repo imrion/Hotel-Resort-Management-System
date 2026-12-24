@@ -39,7 +39,11 @@
     {% for food in foods %}
     <article class="dish-card">
       <div class="dish-card__image">
+        {% if food.image %}
+        <img src="{{ food.image.url }}" alt="{{ food.name }}" loading="lazy" />
+        {% else %}
         <div class="dish-card__placeholder" role="img" aria-label="Food image unavailable">Saltwind Resort</div>
+        {% endif %}
         {% if food.category %}<span class="dish-card__tag">{{ food.category }}</span>{% endif %}
       </div>
       <div class="dish-card__body">

@@ -8,6 +8,7 @@ class Food(models.Model):
     name = models.CharField(max_length=150)
     description = models.TextField(blank=True)
     category = models.CharField(max_length=80, blank=True)
+    image = models.ImageField(upload_to='foods/', blank=True)
     price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
