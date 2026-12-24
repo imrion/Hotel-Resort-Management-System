@@ -76,7 +76,8 @@ class RoomFilterView(View):
 class RoomDetailView(View):
     def get(self, request):
         room_id = request.GET.get('room', '')
-        if not room_id.isascii() or not room_id.isdecimal():
+        if (not room_id.isascii() or not room_id.isdecimal()
+                or len(room_id) > 19 or not 0 < int(room_id) <= 2**63 - 1):
             raise Http404('Room not found')
         room = get_object_or_404(public_rooms(), pk=room_id)
         return render(request, 'public/room-detail.html', {'room': room})
