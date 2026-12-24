@@ -1,6 +1,6 @@
 {% extends "base/public_base.html" %} {% load static %} {% block title %}Dining
 | Saltwind Resort{% endblock %} {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/home.css' %}" />
+<link rel="stylesheet" href="{% static 'css/home.css' %}?v=dining-layout-3" />
 {% endblock %} {% block content %}
 <div class="container section section--tight dining-page">
   <nav aria-label="Breadcrumb">
@@ -24,7 +24,7 @@
     {% endif %}
   </div>
   {% if categories %}
-  <form class="card" method="get">
+  <form class="card dining-filter" method="get">
     <label for="food-category">Category</label>
     <select id="food-category" name="category">
       <option value="">All categories</option>
