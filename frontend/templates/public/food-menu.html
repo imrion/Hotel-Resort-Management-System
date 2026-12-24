@@ -31,11 +31,14 @@
       {% for category in categories %}
       <option value="{{ category }}"{% if category == selected_category %} selected{% endif %}>{{ category }}</option>
       {% endfor %}
+      {% if selected_category and selected_category not in categories %}
+      <option value="{{ selected_category }}" selected>{{ selected_category }}</option>
+      {% endif %}
     </select>
     <button class="btn btn--primary btn--sm" type="submit">Filter</button>
   </form>
   {% endif %}
-  <div class="grid grid--3 dish-grid">
+  <div class="grid grid--3 dish-grid" aria-live="polite">
     {% for food in foods %}
     <article class="dish-card">
       <div class="dish-card__image">
@@ -64,7 +67,7 @@
   </div>
 </div>
 {% endblock %} {% block extra_js %}
-<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/interactions.js' %}?v=dining-filter-1" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>
 {% endblock %}

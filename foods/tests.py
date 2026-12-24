@@ -67,6 +67,27 @@ class FoodModelTests(TestCase):
 
 
 class PublicFoodMenuTests(TestCase):
+    def test_category_filter_returns_only_matching_available_foods(self):
+        soup = Food.objects.create(name='Garden Soup', category='Soup', price=100)
+        dessert = Food.objects.create(name='Fruit Bowl', category='Dessert', price=200)
+        Food.objects.create(name='Old Soup', category='Soup', price=80, is_available=False)
+        menu = reverse('food_menu')
+
+        for category, expected in (
+            ('', [soup, dessert]),
+            ('Soup', [soup]),
+            ('Dessert', [dessert]),
+            ('Missing', []),
+        ):
+            with self.subTest(category=category):
+                response = self.client.get(menu, {'category': category})
+                self.assertEqual(response.status_code, 200)
+                self.assertCountEqual(response.context['foods'], expected)
+                self.assertNotContains(response, 'Old Soup')
+                if not expected:
+                    self.assertContains(response, 'No dishes available')
+                    self.assertContains(response, 'value="Missing" selected')
+
     def test_admin_changes_are_reflected_on_public_menu(self):
         admin = User.objects.create_superuser(
             email='food-admin@example.com', password='test-password',
