@@ -1,5 +1,7 @@
 /* Isolated, tab-scoped authentication preview. It is not an authorization layer. */
 (() => {
+  // Django renders its own navigation from the current session.
+  if (document.querySelector("[data-django-navbar]")) return;
   const SESSION_KEY = "saltwind.auth-preview.session.v1";
   const STAYS_KEY = "saltwind.auth-preview.stays.v1";
   const GUEST_PORTAL_KEY = "saltwind.guest.portal.preview.v1";
