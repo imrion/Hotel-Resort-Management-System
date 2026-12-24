@@ -1,4 +1,6 @@
+from django import forms
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.db import IntegrityError, transaction
 
 from .models import User
 
@@ -13,3 +15,35 @@ class AdminUserChangeForm(UserChangeForm):
     class Meta:
         model = User
         fields = '__all__'
+
+
+class CustomerRegistrationForm(UserCreationForm):
+    email = forms.EmailField(max_length=254)
+    first_name = forms.CharField(max_length=150, required=False)
+    last_name = forms.CharField(max_length=150, required=False)
+    phone = forms.CharField(max_length=32, required=False)
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('email', 'first_name', 'last_name', 'phone')
+
+    def clean_email(self):
+        email = User.objects.normalize_email(self.cleaned_data['email'])
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = User.objects.normalize_email(self.cleaned_data['email'])
+        user.role = User.Role.CUSTOMER
+        user.is_staff = False
+        user.is_superuser = False
+        if commit:
+            try:
+                with transaction.atomic():
+                    user.save()
+                    self.save_m2m()
+            except IntegrityError:
+                raise forms.ValidationError({'email': 'An account with this email already exists.'})
+        return user

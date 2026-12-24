@@ -25,7 +25,7 @@
       <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}">Book now</a>
       {% if not user.is_authenticated %}
       {% url 'login' as login_url %}
-      {% url 'register' as register_url %}
+      {% url 'accounts:register' as register_url %}
       <span class="site-nav__auth">
         {% if login_url %}<a class="btn btn--ghost btn--sm" href="{{ login_url }}">Log in</a>
         {% else %}<button class="btn btn--ghost btn--sm" type="button" disabled>Log in</button>{% endif %}
@@ -50,21 +50,11 @@
             <span>Account</span>
           </button>
           <div class="dropdown__menu" aria-label="Account menu">
-            {% url 'guest_profile' as profile_url %}
-            {% url 'my_bookings' as bookings_url %}
-            {% url 'payment_history' as payments_url %}
-            {% url 'logout' as logout_url %}
-            {% if profile_url %}<a href="{{ profile_url }}">My Profile</a>{% endif %}
-            {% if bookings_url %}<a href="{{ bookings_url }}">My Bookings</a>{% endif %}
-            {% if payments_url %}<a href="{{ payments_url }}">Payments</a>{% endif %}
-            {% if logout_url %}
-            <form method="post" action="{{ logout_url }}">
+            <button class="dropdown__link" type="button" disabled aria-disabled="true">My Profile <span>(coming soon)</span></button>
+            <button class="dropdown__link" type="button" disabled aria-disabled="true">My Bookings <span>(coming soon)</span></button>
+            <form method="post" action="{% url 'accounts:logout' %}">
               {% csrf_token %}<button class="dropdown__link" type="submit">Log out</button>
             </form>
-            {% endif %}
-            {% if not profile_url and not bookings_url and not payments_url and not logout_url %}
-            <p class="profile-menu__preview">Account options are not available yet.</p>
-            {% endif %}
           </div>
         </div>
       {% endif %}
