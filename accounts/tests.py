@@ -1,11 +1,12 @@
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.contrib.auth import authenticate
 from django.urls import reverse
 from django.utils import timezone
 from unittest.mock import patch
 
 from bookings.models import Booking, Stay
+from core.views import custom_403
 from accounts.forms import CustomerRegistrationForm
 from bookings.templatetags.guest_navigation import has_eligible_guest_stay
 from rooms.models import Room
@@ -74,7 +75,7 @@ class PublicNavbarTests(TestCase):
         labels = ['Home', 'Rooms', 'Dining', 'Book now', 'Log in', 'Create account']
         self.assertEqual([nav.index(label) for label in labels], sorted(nav.index(label) for label in labels))
         self.assertNotIn('Open profile menu', nav)
-        self.assertIn('disabled>Log in', nav)
+        self.assertIn(f'href="{reverse("accounts:login")}"', nav)
 
     def test_customer_and_admin_navigation_are_distinct(self):
         self.client.force_login(self.customer)
@@ -222,3 +223,102 @@ class CustomerRegistrationTests(TestCase):
         home = self.client.get(reverse('home'))
         self.assertNotContains(home, f'href="{reverse("accounts:register")}"')
         self.assertContains(home, 'Open profile menu')
+
+
+class CustomerLoginTests(TestCase):
+    login_url = '/accounts/login/'
+
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            'login-customer@example.com', 'Strong-Login-Password-92!', first_name='Login',
+        )
+
+    def test_valid_email_login_creates_session_and_redirects_home(self):
+        response = self.client.post(self.login_url, {
+            'username': 'LOGIN-CUSTOMER@EXAMPLE.COM',
+            'password': 'Strong-Login-Password-92!',
+        })
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.customer.pk)
+        home = self.client.get(reverse('home'))
+        nav = home.content.decode().split('<nav id="main-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn('Open profile menu', nav)
+        self.assertNotIn('Log in', nav)
+        self.assertNotIn('Guest Dashboard', nav)
+        self.assertContains(home, 'You are now signed in.')
+
+    def test_invalid_credentials_show_login_error_without_403(self):
+        response = self.client.post(self.login_url, {
+            'username': self.customer.email, 'password': 'wrong-password',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'correct email address and password', status_code=200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_inactive_customer_cannot_login(self):
+        self.customer.is_active = False
+        self.customer.save(update_fields=['is_active'])
+        response = self.client.post(self.login_url, {
+            'username': self.customer.email, 'password': 'Strong-Login-Password-92!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'correct email address and password', status_code=200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_safe_next_is_honored_and_external_next_is_rejected(self):
+        response = self.client.post(self.login_url + '?next=/rooms/', {
+            'username': self.customer.email, 'password': 'Strong-Login-Password-92!',
+        })
+        self.assertRedirects(response, reverse('room_list'), fetch_redirect_response=False)
+        self.client.logout()
+        response = self.client.post(self.login_url + '?next=https://outside.example/', {
+            'username': self.customer.email, 'password': 'Strong-Login-Password-92!',
+        })
+        self.assertRedirects(response, reverse('home'), fetch_redirect_response=False)
+
+    def test_authenticated_customer_is_sent_home_without_reauthentication(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(self.login_url)
+        self.assertRedirects(response, reverse('home'))
+        self.assertEqual(int(self.client.session['_auth_user_id']), self.customer.pk)
+
+    def test_admin_role_is_not_accepted_by_customer_login(self):
+        admin = User.objects.create_user(
+            'app-admin@example.com', 'Strong-Admin-Password-92!', role=User.Role.ADMIN,
+        )
+        response = self.client.post(self.login_url, {
+            'username': admin.email, 'password': 'Strong-Admin-Password-92!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_login_and_logout_require_csrf_tokens(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get(self.login_url)
+        token = client.cookies['csrftoken'].value
+        credentials = {
+            'username': self.customer.email,
+            'password': 'Strong-Login-Password-92!',
+        }
+        self.assertEqual(client.post(self.login_url, credentials).status_code, 403)
+        credentials['csrfmiddlewaretoken'] = token
+        self.assertEqual(client.post(self.login_url, credentials).status_code, 302)
+
+        client.get(reverse('home'))
+        token = client.cookies['csrftoken'].value
+        logout_url = reverse('accounts:logout')
+        self.assertEqual(client.post(logout_url).status_code, 403)
+        response = client.post(logout_url, {'csrfmiddlewaretoken': token})
+        self.assertRedirects(response, reverse('home'))
+        self.assertNotIn('_auth_user_id', client.session)
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_missing_page_uses_custom_404(self):
+        response = self.client.get('/no-such-public-page/')
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, 'We could not find that page', status_code=404)
+
+    def test_forbidden_page_uses_custom_403(self):
+        response = custom_403(RequestFactory().get('/forbidden/'), PermissionError('forbidden'))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'You do not have access to this page', status_code=403)

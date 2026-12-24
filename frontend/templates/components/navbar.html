@@ -24,7 +24,7 @@
       <a href="{% url 'food_menu' %}">Dining</a>
       <a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}">Book now</a>
       {% if not user.is_authenticated %}
-      {% url 'login' as login_url %}
+      {% url 'accounts:login' as login_url %}
       {% url 'accounts:register' as register_url %}
       <span class="site-nav__auth">
         {% if login_url %}<a class="btn btn--ghost btn--sm" href="{{ login_url }}">Log in</a>

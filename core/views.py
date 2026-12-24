@@ -36,3 +36,11 @@ class HomeView(View):
             },
         ]
         return render(request, "public/index.html", {"services": services})
+
+
+def custom_403(request, exception=None):
+    return render(request, 'errors/403.html', status=403)
+
+
+def custom_404(request, exception=None):
+    return render(request, 'errors/404.html', status=404)

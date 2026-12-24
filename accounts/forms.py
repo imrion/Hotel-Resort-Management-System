@@ -1,5 +1,6 @@
 from django import forms
-from django.contrib.auth.forms import UserChangeForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, UserChangeForm, UserCreationForm
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from .models import User
@@ -47,3 +48,15 @@ class CustomerRegistrationForm(UserCreationForm):
             except IntegrityError:
                 raise forms.ValidationError({'email': 'An account with this email already exists.'})
         return user
+
+
+class CustomerAuthenticationForm(AuthenticationForm):
+    username = forms.EmailField(
+        label='Email',
+        widget=forms.EmailInput(attrs={'autofocus': True, 'autocomplete': 'email'}),
+    )
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if user.role != User.Role.CUSTOMER:
+            raise ValidationError('These credentials cannot access customer sign-in.', code='invalid_login')

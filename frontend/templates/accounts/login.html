@@ -9,40 +9,23 @@
   </div>
   <div class="auth__form">
     <h2>Log in</h2>
-    <div class="alert alert--error" role="alert" data-form-error hidden>
-      <p>The username or password is incorrect. Check both and try again.</p>
-    </div>
     <form method="post" data-validate>
       {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <div class="field">
-        <label for="username">Username</label
-        ><input
-          id="username"
-          name="username"
-          type="text"
-          required
-          autocomplete="username"
-        />
-        <p class="field__error" data-error-for="username" role="alert"></p>
+        <label for="{{ form.username.id_for_label }}">Email</label>
+        {{ form.username }}
+        {% for error in form.username.errors %}<p class="field__error" role="alert">{{ error }}</p>{% endfor %}
       </div>
       <div class="field">
-        <label for="password">Password</label
-        ><input
-          id="password"
-          name="password"
-          type="password"
-          required
-          autocomplete="current-password"
-        />
-        <p class="field__error" data-error-for="password" role="alert"></p>
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        {{ form.password }}
+        {% for error in form.password.errors %}<p class="field__error" role="alert">{{ error }}</p>{% endfor %}
       </div>
-      <p class="auth__forgot">
-        <a href="{% url 'password_reset' %}">Forgot your password?</a>
-      </p>
       <button class="btn btn--primary btn--block" type="submit">Log in</button>
     </form>
     <p class="muted">
-      New here? <a href="{% url 'register' %}">Create an account</a>
+      New here? <a href="{% url 'accounts:register' %}">Create an account</a>
     </p>
   </div>
 </div>
