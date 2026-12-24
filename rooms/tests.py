@@ -159,3 +159,49 @@ class RoomFilterTests(TestCase):
         self.assertContains(response, 'value="price-high" selected')
         self.assertContains(response, 'data-filter-url="' + self.url + '"')
         self.assertContains(self.client.get(reverse('room_list'), {'guests': 99}), 'No rooms match those filters')
+
+
+class RoomDetailTests(TestCase):
+    def setUp(self):
+        self.first = Room.objects.create(
+            room_number='D-101', room_type='Garden', description='Garden facing',
+            capacity=2, nightly_rate=3200, included_meals='Breakfast',
+            image='rooms/garden.png',
+        )
+        self.second = Room.objects.create(
+            room_number='D-102', room_type='Ocean', description='Sea facing',
+            capacity=4, nightly_rate=6000,
+        )
+
+    def test_cards_link_to_the_correct_room_and_details(self):
+        listing = self.client.get(reverse('room_list'))
+        for room in (self.first, self.second):
+            with self.subTest(room=room.pk):
+                url = reverse('room_detail') + f'?room={room.pk}'
+                self.assertContains(listing, f'href="{url}"')
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context['room'].pk, room.pk)
+                for value in (room.room_number, room.room_type, room.description, str(room.capacity)):
+                    self.assertContains(response, value)
+        self.assertContains(self.client.get(reverse('room_detail'), {'room': self.first.pk}), 'Breakfast')
+        self.assertContains(self.client.get(reverse('room_detail'), {'room': self.first.pk}), '3200')
+
+    def test_uploaded_image_and_fallbacks(self):
+        url = reverse('room_detail')
+        self.assertContains(self.client.get(url, {'room': self.first.pk}), self.first.image.url)
+        self.assertContains(self.client.get(url, {'room': self.second.pk}), '/static/img/room-1.svg')
+        self.second.image_url = 'https://example.com/ocean.png'
+        self.second.save()
+        self.assertContains(self.client.get(url, {'room': self.second.pk}), self.second.image_url)
+
+    def test_unlisted_and_invalid_ids_return_404(self):
+        url = reverse('room_detail')
+        for status in (Room.OperationalStatus.INACTIVE, Room.OperationalStatus.MAINTENANCE):
+            self.first.operational_status = status
+            self.first.save()
+            self.assertEqual(self.client.get(url, {'room': self.first.pk}).status_code, 404)
+        for value in ('', 'abc', '-1', '0', '1.5', '１２', '9' * 5000, str(2**63)):
+            with self.subTest(value=value[:20]):
+                self.assertEqual(self.client.get(url, {'room': value}).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 404)

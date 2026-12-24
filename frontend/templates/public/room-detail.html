@@ -20,7 +20,7 @@
       {% endif %}
       <span class="eyebrow">Room {{ room.room_number }} · {{ room.room_type }}</span>
       <h1>{{ room.room_type }}</h1>
-      <p>{{ room.description }}</p>
+      <p>{{ room.description|default:"No description provided." }}</p>
       <dl class="summary">
         <dt>Sleeps</dt>
         <dd>{{ room.capacity }} guests</dd>
