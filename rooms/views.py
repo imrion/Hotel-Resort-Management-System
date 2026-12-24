@@ -1,9 +1,12 @@
-from django.db.models import Prefetch
-from django.http import Http404
+from django.core.paginator import EmptyPage, Paginator
+from django.db.models import Exists, OuterRef
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
 from django.views import View
 
-from bookings.models import Booking
+from bookings.availability import confirmed_overlaps
+from .forms import RoomFilterForm
 from .models import Room
 
 
@@ -11,20 +14,62 @@ def public_rooms():
     return Room.objects.filter(operational_status=Room.OperationalStatus.ACTIVE)
 
 
+def filtered_rooms(filters):
+    rooms = public_rooms()
+    if filters.get('room_type'):
+        rooms = rooms.filter(room_type__iexact=filters['room_type'])
+    if filters.get('guests'):
+        rooms = rooms.filter(capacity__gte=filters['guests'])
+    if filters.get('check_in') and filters.get('check_out'):
+        overlaps = confirmed_overlaps(filters['check_in'], filters['check_out']).filter(room_id=OuterRef('pk'))
+        rooms = rooms.filter(~Exists(overlaps))
+    ordering = {
+        'price-low': ('nightly_rate', 'pk'),
+        'price-high': ('-nightly_rate', 'pk'),
+        'capacity': ('-capacity', 'pk'),
+    }
+    return rooms.order_by(*ordering.get(filters.get('room_sort'), ('pk',)))
+
+
 class RoomListView(View):
+    page_size = 6
+
     def get(self, request):
-        rooms = public_rooms().prefetch_related(
-            Prefetch(
-                'bookings',
-                queryset=Booking.objects.filter(status=Booking.Status.CONFIRMED).only(
-                    'room_id', 'check_in', 'check_out',
-                ),
-                to_attr='confirmed_bookings',
-            )
-        )
-        return render(request, "public/rooms.html", {
-            'rooms': rooms,
-            'room_types': sorted({room.room_type.lower() for room in rooms}),
+        form = RoomFilterForm(request.GET)
+        valid = form.is_valid()
+        paginator = Paginator(filtered_rooms(form.cleaned_data) if valid else Room.objects.none(), self.page_size)
+        try:
+            page = paginator.page(form.cleaned_data.get('page') or 1) if valid else paginator.page(1)
+        except EmptyPage:
+            raise Http404('Room page not found')
+        next_query = request.GET.copy()
+        next_query['page'] = page.next_page_number() if page.has_next() else 1
+        return render(request, 'public/rooms.html', {
+            'rooms': page.object_list,
+            'room_types': [value for value, _ in form.fields['room_type'].choices if value],
+            'filter_form': form,
+            'page_obj': page,
+            'next_query': next_query.urlencode(),
+        })
+
+
+class RoomFilterView(View):
+    def get(self, request):
+        form = RoomFilterForm(request.GET)
+        if not form.is_valid():
+            return JsonResponse({'errors': form.errors.get_json_data()}, status=400)
+        paginator = Paginator(filtered_rooms(form.cleaned_data), RoomListView.page_size)
+        try:
+            page = paginator.page(form.cleaned_data.get('page') or 1)
+        except EmptyPage:
+            return JsonResponse({'errors': {'page': [{'message': 'Room page not found.'}]}}, status=400)
+        return JsonResponse({
+            'rooms': [
+                {'id': room.pk, 'html': render_to_string('public/room-card.html', {'room': room}, request=request)}
+                for room in page.object_list
+            ],
+            'has_more': page.has_next(),
+            'next_page': page.next_page_number() if page.has_next() else None,
         })
 
 

@@ -16,7 +16,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
     </div>
     <p class="muted">Compare capacity, meal plans and nightly rates.</p>
   </div>
-  <form class="card" data-room-filter data-validate>
+  <form class="card" method="get" action="{% url 'room_list' %}" data-filter-url="{% url 'room_filter' %}" data-room-filter data-validate>
     <div class="form-grid">
       <div class="field">
         <label for="check_in">Check-in</label
@@ -45,7 +45,7 @@ Saltwind Resort{% endblock %} {% block page_css %}
         ><select id="room_type" name="room_type">
           <option value="">Any type</option>
           {% for type in room_types %}
-          <option value="{{ type }}">{{ type|title }}</option>
+          <option value="{{ type }}"{% if request.GET.room_type == type %} selected{% endif %}>{{ type|title }}</option>
           {% endfor %}
         </select>
         <p class="field__error" data-error-for="room_type" role="alert"></p>
@@ -53,10 +53,10 @@ Saltwind Resort{% endblock %} {% block page_css %}
       <div class="field">
         <label for="room_sort">Sort by</label
         ><select id="room_sort" name="room_sort">
-          <option value="recommended">Recommended</option>
-          <option value="price-low">Price: low to high</option>
-          <option value="price-high">Price: high to low</option>
-          <option value="capacity">Guest capacity</option>
+          <option value="recommended"{% if request.GET.room_sort == "recommended" %} selected{% endif %}>Recommended</option>
+          <option value="price-low"{% if request.GET.room_sort == "price-low" %} selected{% endif %}>Price: low to high</option>
+          <option value="price-high"{% if request.GET.room_sort == "price-high" %} selected{% endif %}>Price: high to low</option>
+          <option value="capacity"{% if request.GET.room_sort == "capacity" %} selected{% endif %}>Guest capacity</option>
         </select>
       </div>
     </div>
@@ -66,45 +66,15 @@ Saltwind Resort{% endblock %} {% block page_css %}
     <button class="btn btn--primary btn--sm" type="submit">
       Apply filters
     </button>
+    <div data-room-filter-errors role="alert">{% if filter_form.errors %}{{ filter_form.errors }}{% endif %}</div>
   </form>
-  <div class="grid grid--3">
+  <div class="grid grid--3" data-room-grid>
     {% for room in rooms %}
-    <article
-      class="room-card"
-      data-room
-      data-type="{{ room.room_type|lower }}"
-      data-capacity="{{ room.capacity }}"
-      data-room-id="{{ room.pk }}"
-      data-rate="{{ room.nightly_rate }}"
-      data-booked="{% for booking in room.confirmed_bookings %}{{ booking.check_in|date:'Y-m-d' }}/{{ booking.check_out|date:'Y-m-d' }}{% if not forloop.last %};{% endif %}{% endfor %}"
-    >
-      <a href="{% url 'room_detail' %}?room={{ room.pk }}" tabindex="-1">
-        {% if room.image %}
-        <img src="{{ room.image.url }}" alt="{{ room.room_type }}" width="600" height="400" loading="lazy" />
-        {% elif room.image_url %}
-        <img src="{{ room.image_url }}" alt="{{ room.room_type }}" width="600" height="400" loading="lazy" />
-        {% else %}
-        <img src="{% static 'img/room-1.svg' %}" alt="" width="600" height="400" loading="lazy" />
-        {% endif %}
-      </a>
-      <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room={{ room.pk }}">{{ room.room_type }}</a></h3>
-        <p class="room-card__meta">Room {{ room.room_number }} &middot; sleeps {{ room.capacity }}</p>
-        <div>{% if room.included_meals %}<span class="badge badge--meal">{{ room.included_meals }}</span>{% endif %}</div>
-        <div class="room-card__foot">
-          <span class="price">BDT {{ room.nightly_rate|floatformat:'-2' }} <small>/ night</small></span>
-          <a class="btn btn--primary btn--sm" href="{% url 'room_detail' %}?room={{ room.pk }}">Details</a>
-          {% url 'booking_create' as booking_create_url %}
-          {% if booking_create_url %}<a class="btn btn--primary btn--sm" href="{{ booking_create_url }}?room={{ room.pk }}" data-book-room>Reserve</a>{% else %}<button class="btn btn--primary btn--sm" type="button" disabled>Reserve</button>{% endif %}
-        </div>
-      </div>
-    </article>
+    {% include 'public/room-card.html' %}
     {% endfor %}
   </div>
   <div class="room-load-more">
-    <button class="btn btn--ghost" type="button" data-room-load-more hidden>
-      See more
-    </button>
+    <a class="btn btn--ghost" data-room-load-more href="?{{ next_query }}"{% if not page_obj.has_next %} hidden{% endif %}>See more</a>
   </div>
   <div class="empty-state" data-empty-rooms{% if rooms %} hidden{% endif %}>
     <h3>No rooms match those filters</h3>

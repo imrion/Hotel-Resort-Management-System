@@ -750,78 +750,71 @@
     render();
   }
 
-  // Demo availability windows use [check-in, check-out) hotel-date ranges.
+  // Room results are filtered and paginated by Django.
   const rf = document.querySelector("[data-room-filter]");
   const roomLoadMore = document.querySelector("[data-room-load-more]");
-  const roomPageSize = 6;
-  let roomVisibleLimit = roomPageSize;
-  let matchingRooms = [];
-  $$('[data-room][data-status="maintenance"]').forEach((card) => {
-    card.hidden = true;
-  });
   if (rf) {
-    const cards = $$("[data-room]"),
-      empty = document.querySelector("[data-empty-rooms]");
-    const showRoomPage = (cardsToReveal = null) => {
-      matchingRooms.forEach((card, index) => {
-        card.hidden = index >= roomVisibleLimit;
-      });
-      if (roomLoadMore)
-        roomLoadMore.hidden = matchingRooms.length <= roomVisibleLimit;
-      watchCards(cardsToReveal || matchingRooms.slice(0, roomVisibleLimit));
-    };
-    const run = () => {
-      const type = rf.elements.room_type?.value || "";
-      const guests = Number(rf.elements.guests?.value || 0);
-      const checkIn = rf.elements.check_in?.value || "";
-      const checkOut = rf.elements.check_out?.value || "";
-      const sort = rf.elements.room_sort?.value || "recommended";
-      matchingRooms = [];
-      const sorted = [...cards].sort((a, b) => {
-        if (sort === "price-low")
-          return Number(a.dataset.rate) - Number(b.dataset.rate);
-        if (sort === "price-high")
-          return Number(b.dataset.rate) - Number(a.dataset.rate);
-        if (sort === "capacity")
-          return Number(b.dataset.capacity) - Number(a.dataset.capacity);
-        return Number(a.dataset.roomId) - Number(b.dataset.roomId);
-      });
-      const list = cards[0]?.parentElement;
-      if (list) sorted.forEach((card) => list.appendChild(card));
-      sorted.forEach((c) => {
-        const overlaps = (c.dataset.booked || "").split(";").some((range) => {
-          const [bookedIn, bookedOut] = range.split("/");
-          return Boolean(checkIn && checkOut && bookedIn && bookedOut &&
-            checkIn < bookedOut && checkOut > bookedIn);
+    const grid = document.querySelector("[data-room-grid]");
+    const empty = document.querySelector("[data-empty-rooms]");
+    const errors = rf.querySelector("[data-room-filter-errors]");
+    let controller = null;
+    let applied = new URLSearchParams(location.search);
+    applied.delete("page");
+    const load = async (page = 1) => {
+      controller?.abort();
+      controller = new AbortController();
+      const current = controller;
+      const params = page === 1
+        ? new URLSearchParams(new FormData(rf))
+        : new URLSearchParams(applied);
+      params.set("page", String(page));
+      errors.textContent = "";
+      grid.setAttribute("aria-busy", "true");
+      try {
+        const response = await fetch(rf.dataset.filterUrl + "?" + params, {
+          signal: current.signal,
+          headers: { Accept: "application/json" },
         });
-        const unavailable = c.dataset.status === "maintenance" || overlaps;
-        const ok =
-          !unavailable &&
-          (!type || c.dataset.type === type) &&
-          (!guests || Number(c.dataset.capacity) >= guests);
-        c.hidden = !ok;
-        const book = c.querySelector("[data-book-room]");
-        if (book) book.hidden = unavailable;
-        if (ok) matchingRooms.push(c);
-      });
-      if (empty) empty.hidden = matchingRooms.length > 0;
-      showRoomPage();
+        const data = await response.json();
+        if (!response.ok) {
+          const messages = Object.values(data.errors || {}).flat().map((e) => e.message);
+          throw new Error(messages.join(" ") || "Unable to filter rooms.");
+        }
+        if (current !== controller) return;
+        const html = data.rooms.map((room) => room.html).join("");
+        if (page === 1) grid.innerHTML = html;
+        else grid.insertAdjacentHTML("beforeend", html);
+        empty.hidden = grid.querySelectorAll("[data-room]").length > 0;
+        if (roomLoadMore) {
+          roomLoadMore.hidden = !data.has_more;
+          const next = new URLSearchParams(params);
+          next.set("page", String(data.next_page || 1));
+          roomLoadMore.href = "?" + next;
+        }
+        if (page === 1) {
+          params.delete("page");
+          applied = new URLSearchParams(params);
+          const query = params.toString();
+          history.replaceState(null, "", rf.action + (query ? "?" + query : ""));
+        }
+        watchCards([...grid.querySelectorAll("[data-room]")]);
+      } catch (error) {
+        if (error.name !== "AbortError" && current === controller)
+          errors.textContent = error.message || "Unable to filter rooms. Please try again.";
+      } finally {
+        if (current === controller) grid.removeAttribute("aria-busy");
+      }
     };
-    rf.addEventListener("input", () => {
-      roomVisibleLimit = roomPageSize;
-      run();
+    rf.addEventListener("submit", (event) => {
+      event.preventDefault();
+      load();
     });
-    rf.addEventListener("submit", (e) => {
-      e.preventDefault();
-      roomVisibleLimit = roomPageSize;
-      run();
+    roomLoadMore?.addEventListener("click", (event) => {
+      event.preventDefault();
+      const page = new URL(roomLoadMore.href).searchParams.get("page");
+      if (page) load(Number(page));
     });
-    roomLoadMore?.addEventListener("click", () => {
-      const previousLimit = roomVisibleLimit;
-      roomVisibleLimit += roomPageSize;
-      showRoomPage(matchingRooms.slice(previousLimit, roomVisibleLimit));
-    });
-    run();
+    watchCards([...grid.querySelectorAll("[data-room]")]);
   }
 
   // Dining menu reveals six more dishes per request, based on rendered cards.

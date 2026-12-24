@@ -8,6 +8,7 @@ from foods.models import FoodOrder
 from payments.billing import calculate_booking_folio, refresh_financial_status
 from rooms.models import Room
 from services.models import ServiceRequest
+from .availability import confirmed_overlaps
 from .models import Booking, CheckoutRequest, Stay
 
 
@@ -40,11 +41,8 @@ def confirm_booking(*, booking_id, staff_user):
         raise ValidationError('Only an active room can be confirmed for booking.')
     if booking.guest_count > room.capacity:
         raise ValidationError('Guest count exceeds the room capacity.')
-    collision = Booking.objects.filter(
+    collision = confirmed_overlaps(booking.check_in, booking.check_out).filter(
         room=room,
-        status=Booking.Status.CONFIRMED,
-        check_in__lt=booking.check_out,
-        check_out__gt=booking.check_in,
     ).exclude(pk=booking.pk).exists()
     if collision:
         raise ValidationError('The room is already confirmed for an overlapping date range.')
