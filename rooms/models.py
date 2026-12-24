@@ -25,6 +25,7 @@ class Room(models.Model):
     included_meals = models.CharField(max_length=255, blank=True)
     description = models.TextField(blank=True)
     image_url = models.URLField(blank=True)
+    image = models.ImageField(upload_to='rooms/', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -11,7 +11,9 @@
   </nav>
   <div class="grid" data-split>
     <div>
-      {% if room.image_url %}
+      {% if room.image %}
+      <img class="thumb" src="{{ room.image.url }}" alt="{{ room.room_type }}" width="900" height="600" />
+      {% elif room.image_url %}
       <img class="thumb" src="{{ room.image_url }}" alt="{{ room.room_type }}" width="900" height="600" />
       {% else %}
       <img class="thumb" src="{% static 'img/room-1.svg' %}" alt="" width="900" height="600" />
