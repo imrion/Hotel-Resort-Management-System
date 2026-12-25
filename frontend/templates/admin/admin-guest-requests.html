@@ -66,8 +66,8 @@
   {% endif %}
 </section>
 <div class="portal-note admin-guest-requests__backend-note">
-  <strong>Food orders are connected</strong>
-  <p>Food order status changes use the existing staff workflow. Service requests are not included in this inbox yet.</p>
+  <strong>Guest request processing</strong>
+  <p>Food orders and service requests use their respective staff workflows.</p>
 </div>
 <section class="grid grid--4 admin-guest-requests__summary" aria-label="Food order status counts">
   <article class="card stat"><span class="stat__label">Pending</span><strong class="stat__value">{{ pending_count }}</strong><span class="stat__note">Awaiting review</span></article>
@@ -79,6 +79,7 @@
   <div class="row row--between admin-guest-requests__inbox-head">
     <h2>Incoming requests</h2>
     <form class="toolbar admin-guest-requests__toolbar" method="get" role="search" aria-label="Filter guest food orders">
+      <input type="hidden" name="service_status" value="{{ service_status }}" />
       <input id="request-search" type="search" name="q" placeholder="Search requests" aria-label="Search requests" value="{{ query }}" />
       <select id="request-status" name="status" aria-label="Filter order status">
         <option value="PENDING" {% if selected_status == 'PENDING' %}selected{% endif %}>Pending</option>
@@ -122,5 +123,51 @@
   {% else %}
   <div class="empty-state admin-guest-requests__empty"><h3>No food orders found</h3><p>Try another status or search term.</p></div>
   {% endif %}
+</section>
+<section class="portal-panel admin-guest-requests__inbox">
+  <div class="row row--between admin-guest-requests__inbox-head">
+    <h2>Service requests</h2>
+    <form class="toolbar admin-guest-requests__toolbar" method="get">
+      <input type="hidden" name="status" value="{{ selected_status }}" />
+      <input type="hidden" name="q" value="{{ query }}" />
+      <label for="service-status">Service status</label>
+      <select id="service-status" name="service_status">
+        <option value="ALL" {% if service_status == 'ALL' %}selected{% endif %}>All statuses</option>
+        {% for value, label in service_status_choices %}<option value="{{ value }}" {% if service_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    </form>
+  </div>
+  <div class="portal-grid">
+    {% for service_request in service_requests %}
+    <article class="card admin-guest-requests__order">
+      <div class="row row--between"><h3>{{ service_request.service.name }} · #{{ service_request.pk }}</h3><strong>{{ service_request.get_status_display }}</strong></div>
+      <p class="muted">{{ service_request.stay.booking.customer.get_full_name|default:service_request.stay.booking.customer.email }} · Room {{ service_request.stay.booking.room.room_number }} · {{ service_request.created_at|date:"M j, Y, g:i a" }}</p>
+      <p>{{ service_request.quantity }} × BDT {{ service_request.unit_price_snapshot|floatformat:2 }}</p>
+      <p><strong>Total: BDT {{ service_request.total|floatformat:2 }}</strong></p>
+      {% if service_request.guest_note %}<p>Guest note: {{ service_request.guest_note }}</p>{% endif %}
+      {% if service_request.available_transitions %}
+      <form method="post" action="{% url 'admin_guest_requests' %}">
+        {% csrf_token %}
+        <input type="hidden" name="request_type" value="service" />
+        <input type="hidden" name="service_request_id" value="{{ service_request.pk }}" />
+        <input type="hidden" name="service_status" value="{{ service_status }}" />
+        <input type="hidden" name="status_filter" value="{{ selected_status }}" />
+        <input type="hidden" name="q" value="{{ query }}" />
+        <label for="service-note-{{ service_request.pk }}">Staff note</label>
+        <textarea id="service-note-{{ service_request.pk }}" name="staff_note" rows="2">{{ service_request.staff_note }}</textarea>
+        <label for="service-next-{{ service_request.pk }}">Update status</label>
+        <select id="service-next-{{ service_request.pk }}" name="new_status" required>
+          <option value="">Choose status</option>
+          {% for value, label in service_request.available_transitions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn btn--primary btn--sm" type="submit">Update service request</button>
+      </form>
+      {% elif service_request.staff_note %}<p>Staff note: {{ service_request.staff_note }}</p>{% endif %}
+    </article>
+    {% empty %}
+    <div class="empty-state"><h3>No service requests found</h3><p>Choose another status to view more requests.</p></div>
+    {% endfor %}
+  </div>
 </section>
 {% endblock %}

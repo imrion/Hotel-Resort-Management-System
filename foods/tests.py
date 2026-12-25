@@ -14,6 +14,7 @@ from PIL import Image
 from accounts.models import User
 from bookings.models import Booking, CheckoutRequest, Stay
 from rooms.models import Room
+from services.models import Service, ServiceRequest
 
 from .models import Food, FoodOrder, FoodOrderItem
 
@@ -166,6 +167,58 @@ class AdminGuestRequestsTests(TestCase):
         FoodOrderItem.objects.create(
             order=self.order, food=self.food, quantity=2, unit_price_snapshot='375.00',
         )
+
+    def make_service_request(self, **kwargs):
+        service = Service.objects.create(name='Laundry', price='300.00')
+        return ServiceRequest.objects.create(
+            stay=self.stay, service=service, quantity=2, unit_price_snapshot='250.00', **kwargs,
+        )
+
+    def test_service_listing_and_independent_status_filter(self):
+        requested = self.make_service_request()
+        approved = ServiceRequest.objects.create(
+            stay=self.stay, service=requested.service, quantity=1,
+            unit_price_snapshot='250.00', status=ServiceRequest.Status.APPROVED,
+        )
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(list(response.context['service_requests']), [requested])
+        self.assertEqual(response.context['service_requests'][0].total, 500)
+        self.assertContains(response, 'Laundry')
+        self.assertContains(response, '500.00')
+        response = self.client.get(self.url, {'service_status': 'APPROVED', 'status': 'ALL'})
+        self.assertEqual(list(response.context['service_requests']), [approved])
+        self.assertEqual(response.context['selected_status'], 'ALL')
+
+    def test_service_transition_and_invalid_transition(self):
+        service_request = self.make_service_request()
+        self.client.force_login(self.admin)
+        payload = {
+            'request_type': 'service', 'service_request_id': service_request.pk,
+            'new_status': 'APPROVED', 'staff_note': 'Scheduled',
+        }
+        self.assertEqual(self.client.post(self.url, payload).status_code, 302)
+        service_request.refresh_from_db()
+        self.assertEqual(service_request.status, ServiceRequest.Status.APPROVED)
+        self.assertEqual(service_request.staff_note, 'Scheduled')
+        self.assertEqual(service_request.processed_by, self.admin)
+        self.client.post(self.url, {**payload, 'new_status': 'REJECTED'})
+        service_request.refresh_from_db()
+        self.assertEqual(service_request.status, ServiceRequest.Status.APPROVED)
+
+    def test_service_access_and_checkout_freeze(self):
+        service_request = self.make_service_request()
+        payload = {
+            'request_type': 'service', 'service_request_id': service_request.pk,
+            'new_status': 'APPROVED',
+        }
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.post(self.url, payload).status_code, 403)
+        CheckoutRequest.objects.create(stay=self.stay, status=CheckoutRequest.Status.BILL_REVIEWED)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post(self.url, payload).status_code, 302)
+        service_request.refresh_from_db()
+        self.assertEqual(service_request.status, ServiceRequest.Status.REQUESTED)
 
     def test_checkout_requests_are_listed_with_workflow_actions(self):
         checkout = CheckoutRequest.objects.create(stay=self.stay)
