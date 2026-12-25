@@ -1,3 +1,108 @@
-from django.shortcuts import render
+from urllib.parse import urlencode
 
-# Create your views here.
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db.models import CharField, Q, Value
+from django.db.models.functions import Concat
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views import View
+
+from bookings.models import Booking
+from core.permissions import SuperuserRequiredMixin
+from payments.billing import calculate_booking_folio
+from payments.models import PaymentTransaction
+from payments.services import verify_payment_transaction
+
+from .forms import AdminBillFilterForm, AdminPaymentVerificationForm
+
+
+class AdminBillListView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-bills.html'
+
+    def get(self, request):
+        filter_form = AdminBillFilterForm(request.GET)
+        bookings = Booking.objects.select_related('customer', 'room').prefetch_related('payment_transactions')
+        if filter_form.is_valid():
+            query = filter_form.cleaned_data['q'].strip()
+            status = filter_form.cleaned_data['status']
+            if query:
+                search_filter = (
+                    Q(customer_full_name__icontains=query)
+                    | Q(customer__first_name__icontains=query)
+                    | Q(customer__last_name__icontains=query)
+                    | Q(customer__email__icontains=query)
+                    | Q(customer__phone__icontains=query)
+                    | Q(room__room_number__icontains=query)
+                    | Q(payment_transactions__external_reference__icontains=query)
+                )
+                if query.isascii() and query.isdecimal() and len(query) <= 19:
+                    booking_id = int(query)
+                    if 0 < booking_id <= 2**63 - 1:
+                        search_filter |= Q(pk=booking_id)
+                bookings = bookings.annotate(
+                    customer_full_name=Concat(
+                        'customer__first_name', Value(' '), 'customer__last_name',
+                        output_field=CharField(),
+                    ),
+                ).filter(search_filter).distinct()
+            if status:
+                bookings = bookings.filter(financial_status=status)
+        else:
+            bookings = bookings.none()
+
+        for booking in bookings:
+            booking.folio = calculate_booking_folio(booking)
+            transactions = list(booking.payment_transactions.all())
+            booking.pending_transactions = [
+                entry for entry in transactions
+                if entry.status == PaymentTransaction.Status.PENDING
+            ]
+            booking.has_verified_payment = any(
+                entry.transaction_type != PaymentTransaction.TransactionType.REFUND
+                and entry.status == PaymentTransaction.Status.PAID
+                for entry in transactions
+            )
+
+        return render(request, self.template_name, {
+            'bookings': bookings,
+            'filter_form': filter_form,
+        })
+
+
+class AdminPaymentVerificationView(SuperuserRequiredMixin, View):
+    def post(self, request, transaction_id):
+        form = AdminPaymentVerificationForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, 'Choose whether to accept or fail the pending transaction.')
+            return self._redirect(request)
+
+        try:
+            entry, _folio = verify_payment_transaction(
+                transaction_id=transaction_id,
+                staff_user=request.user,
+                accepted=form.cleaned_data['accepted'] == 'yes',
+                note=form.cleaned_data['note'].strip(),
+            )
+        except PaymentTransaction.DoesNotExist as exc:
+            raise Http404('Payment transaction not found') from exc
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            if entry.transaction_type == PaymentTransaction.TransactionType.REFUND:
+                outcome = 'Refund verified' if entry.status == PaymentTransaction.Status.REFUNDED else 'Refund declined'
+            else:
+                outcome = 'Payment verified' if entry.status == PaymentTransaction.Status.PAID else 'Payment marked failed'
+            messages.success(request, f'{outcome} for Booking #{entry.booking_id}.')
+        return self._redirect(request)
+
+    @staticmethod
+    def _redirect(request):
+        query = {
+            key: request.POST.get(key, '').strip()
+            for key in ('q', 'status')
+            if request.POST.get(key, '').strip()
+        }
+        list_url = reverse('admin_bill_list')
+        return redirect(f'{list_url}?{urlencode(query)}' if query else list_url)
