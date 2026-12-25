@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.test import override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -117,6 +117,116 @@ class AdminFoodListTests(TestCase):
         self.assertContains(response, 'No food items found')
         self.assertContains(response, 'value="missing dish"')
         self.assertContains(response, '<option value="unavailable" selected>')
+
+
+class AdminFoodCreateTests(TestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.url = reverse('admin_food_form')
+        self.list_url = reverse('admin_food_list')
+        self.superuser = User.objects.create_superuser('food-create-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('food-create-customer@example.com', 'Customer-pass-92!')
+
+    @staticmethod
+    def make_image(name='dish.png'):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'orange').save(buffer, format='PNG')
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+    def valid_data(self, **overrides):
+        return {
+            'name': 'Coastal Prawn Bowl',
+            'category': 'Lunch',
+            'description': 'Prawns with seasonal greens',
+            'price': '825.50',
+            'is_available': 'on',
+            **overrides,
+        }
+
+    def test_superuser_can_open_add_form_with_csrf_and_optional_image(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-food-form.html')
+        self.assertContains(response, 'enctype="multipart/form-data"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'rooms/room-image-preview.js')
+        self.assertNotContains(response, 'name="image" type="file" required')
+        for field in ('name', 'category', 'description', 'price', 'is_available', 'image'):
+            self.assertContains(response, f'name="{field}"')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_authenticated_non_superuser_receives_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.post(self.url, self.valid_data())
+
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+        self.assertFalse(Food.objects.exists())
+
+    def test_valid_post_without_image_creates_food_redirects_and_shows_message(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+        form_response = csrf_client.get(self.url)
+        csrf_token = csrf_client.cookies['csrftoken'].value
+
+        response = csrf_client.post(
+            self.url,
+            self.valid_data(),
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        food = Food.objects.get(name='Coastal Prawn Bowl')
+        self.assertEqual(food.category, 'Lunch')
+        self.assertEqual(str(food.price), '825.50')
+        self.assertTrue(food.is_available)
+        self.assertFalse(food.image)
+        self.assertContains(csrf_client.get(self.list_url), 'Food item was created successfully.')
+        self.assertEqual(form_response.status_code, 200)
+
+    def test_required_and_invalid_values_show_field_errors_and_preserve_input(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data(name='', price='-1'))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Food.objects.exists())
+        self.assertContains(response, 'name', status_code=400)
+        self.assertContains(response, 'price', status_code=400)
+        self.assertContains(response, 'value="Lunch"', status_code=400)
+        self.assertContains(response, 'value="-1"', status_code=400)
+
+    def test_optional_image_upload_is_saved_on_the_food_record(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(
+            self.url,
+            {**self.valid_data(), 'image': self.make_image()},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        food = Food.objects.get(name='Coastal Prawn Bowl')
+        self.assertTrue(food.image.name.startswith('foods/'))
+        self.assertTrue((Path(self.media_dir) / food.image.name).is_file())
+
+    def test_post_without_csrf_token_is_rejected(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.url, self.valid_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Food.objects.exists())
 
 
 class FoodModelTests(TestCase):

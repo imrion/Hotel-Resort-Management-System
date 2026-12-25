@@ -1,10 +1,11 @@
+from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views import View
 
 from core.permissions import SuperuserRequiredMixin
 
-from .forms import AdminFoodListFilterForm
+from .forms import AdminFoodForm, AdminFoodListFilterForm
 from .models import Food
 
 
@@ -31,6 +32,22 @@ class AdminFoodListView(SuperuserRequiredMixin, View):
             'foods': foods,
             'filter_form': filter_form,
         })
+
+
+class AdminFoodCreateView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-food-form.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': AdminFoodForm()})
+
+    def post(self, request):
+        form = AdminFoodForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+
+        form.save()
+        messages.success(request, 'Food item was created successfully.')
+        return redirect('admin_food_list')
 
 
 class FoodMenuView(View):
