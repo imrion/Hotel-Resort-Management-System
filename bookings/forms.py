@@ -67,3 +67,11 @@ class BookingRequestForm(forms.ModelForm):
             if confirmed_overlaps(check_in, check_out).filter(room=room).exists():
                 self.add_error('room', 'This room is already confirmed for an overlapping date range.')
         return cleaned_data
+
+
+class CustomerBookingListFilterForm(forms.Form):
+    q = forms.CharField(required=False, max_length=100, strip=True)
+    status = forms.ChoiceField(
+        required=False,
+        choices=(('', 'All statuses'), *Booking.Status.choices),
+    )

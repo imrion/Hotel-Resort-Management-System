@@ -16,6 +16,70 @@ from payments.billing import calculate_booking_folio
 from .models import Booking, BookingFood, BookingService, CheckoutRequest, Stay
 
 
+class GuestDashboardAccessTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('dashboard-customer@example.com', 'safe-test-password')
+        self.other_customer = User.objects.create_user('dashboard-other@example.com', 'safe-test-password')
+        self.admin = User.objects.create_superuser('dashboard-admin@example.com', 'safe-test-password')
+        self.room = Room.objects.create(
+            room_number='DASH-101', room_type='Sea View', nightly_rate='4200.00', capacity=2,
+        )
+        self.url = reverse('guest_dashboard')
+
+    def make_stay(self, customer, *, booking_status=Booking.Status.CONFIRMED, stay_status=Stay.Status.CHECKED_IN):
+        booking = Booking.objects.create(
+            customer=customer, room=self.room, check_in=date(2027, 3, 10),
+            check_out=date(2027, 3, 12), guest_count=1, nightly_rate_snapshot='4200.00',
+            status=booking_status,
+        )
+        values = {}
+        if stay_status == Stay.Status.CHECKED_IN:
+            now = timezone.now()
+            values = {
+                'actual_check_in_at': now, 'checked_in_by': self.admin,
+                'identity_verified_at': now, 'identity_verified_by': self.admin,
+                'identity_verification_method': 'Government ID',
+            }
+        return Stay.objects.create(
+            booking=booking, segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out, status=stay_status, **values,
+        )
+
+    def test_anonymous_request_keeps_dashboard_as_login_next(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    def test_only_owned_checked_in_stay_for_confirmed_booking_allows_dashboard(self):
+        eligible = self.make_stay(self.customer)
+        self.make_stay(self.customer, booking_status=Booking.Status.PENDING)
+        self.make_stay(self.customer, stay_status=Stay.Status.NOT_ARRIVED)
+        self.make_stay(self.other_customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['active_stay'], eligible)
+
+    def test_confirmed_booking_without_checked_in_stay_is_denied(self):
+        self.make_stay(self.customer, stay_status=Stay.Status.NOT_ARRIVED)
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_non_customer_is_denied(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_requested_active_stay_is_selected_from_eligible_stays(self):
+        self.make_stay(self.customer)
+        second = self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': second.pk})
+
+        self.assertEqual(response.context['active_stay'], second)
+
+
 class CustomerBookingRequestTests(TestCase):
     def setUp(self):
         self.customer = User.objects.create_user('request-customer@example.com', 'safe-test-password')
@@ -151,6 +215,114 @@ class CustomerBookingRequestTests(TestCase):
             response,
             f'/bookings/request/?room={self.room.pk}&amp;check_in=2027-03-10&amp;check_out=2027-03-12&amp;guests=2',
         )
+
+
+class CustomerBookingListTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('my-bookings@example.com', 'safe-test-password')
+        self.other_customer = User.objects.create_user('other-bookings@example.com', 'safe-test-password')
+        self.admin = User.objects.create_superuser('my-bookings-admin@example.com', 'safe-test-password')
+        self.room = Room.objects.create(
+            room_number='MINE-204',
+            room_type='Deluxe Sea View',
+            nightly_rate='4200.00',
+            capacity=3,
+        )
+        self.booking = Booking.objects.create(
+            customer=self.customer,
+            room=self.room,
+            check_in=date(2027, 4, 10),
+            check_out=date(2027, 4, 12),
+            guest_count=2,
+            nightly_rate_snapshot='4200.00',
+        )
+        self.url = reverse('my_bookings')
+
+    def test_customer_sees_only_own_database_bookings_and_snapshot_based_total(self):
+        other_booking = Booking.objects.create(
+            customer=self.other_customer,
+            room=self.room,
+            check_in=date(2027, 4, 15),
+            check_out=date(2027, 4, 17),
+            guest_count=1,
+            nightly_rate_snapshot='9999.00',
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([booking.pk for booking in response.context['bookings']], [self.booking.pk])
+        self.assertContains(response, f'#{self.booking.pk}')
+        self.assertContains(response, 'BDT')
+        self.assertContains(response, '8400')
+        self.assertNotContains(response, f'#{other_booking.pk}')
+        self.assertContains(response, 'No Stay yet')
+        self.assertNotContains(response, 'Request cancellation')
+
+    def test_anonymous_user_is_redirected_and_non_customer_is_denied(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_search_and_booking_status_filter_are_database_backed(self):
+        confirmed = Booking.objects.create(
+            customer=self.customer,
+            room=self.room,
+            check_in=date(2027, 5, 10),
+            check_out=date(2027, 5, 12),
+            guest_count=2,
+            nightly_rate_snapshot='4200.00',
+            status=Booking.Status.CONFIRMED,
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'q': str(confirmed.pk), 'status': Booking.Status.CONFIRMED})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([booking.pk for booking in response.context['bookings']], [confirmed.pk])
+        self.assertEqual(response.context['filter_form']['status'].value(), Booking.Status.CONFIRMED)
+        self.assertContains(response, 'Confirmed')
+        self.assertContains(response, 'No Stay yet')
+
+        response = self.client.get(self.url, {'q': 'not-a-booking'})
+        self.assertEqual(response.context['bookings'].count(), 0)
+        self.assertContains(response, 'No bookings found')
+
+    def test_every_stay_segment_is_displayed_without_changing_booking_state(self):
+        self.booking.status = Booking.Status.CONFIRMED
+        self.booking.save(update_fields=('status', 'updated_at'))
+        first_stay = Stay.objects.create(
+            booking=self.booking,
+            segment_start_date=date(2027, 4, 10),
+            segment_end_date=date(2027, 4, 11),
+        )
+        second_stay = Stay.objects.create(
+            booking=self.booking,
+            segment_start_date=date(2027, 4, 11),
+            segment_end_date=date(2027, 4, 12),
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, '10 Apr 2027')
+        self.assertContains(response, '11 Apr 2027')
+        self.assertContains(response, 'Not arrived')
+        self.assertContains(response, '12 Apr 2027')
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.status, Booking.Status.CONFIRMED)
+
+    def test_account_dropdown_links_to_my_bookings(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, f'href="{self.url}">My Bookings</a>', html=False)
+        self.assertNotContains(response, 'My Bookings (coming soon)')
 
 
 class ReservationModelTests(TestCase):

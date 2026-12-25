@@ -22,6 +22,7 @@ from .forms import (
     AdminCheckoutInspectionForm,
     AdminStayCheckInForm,
     BookingRequestForm,
+    CustomerBookingListFilterForm,
 )
 from .models import Booking, CheckoutRequest, Stay
 from .workflows import (
@@ -33,7 +34,27 @@ from .workflows import (
     reject_booking,
     review_checkout_bill,
     verify_checkout_payment,
+    guest_checked_in_stays,
 )
+
+
+class GuestDashboardView(LoginRequiredMixin, View):
+    template_name = 'guest/guest-dashboard.html'
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        stays = guest_checked_in_stays(request.user)
+        requested_stay_id = request.GET.get('stay')
+        active_stay = stays.filter(pk=requested_stay_id).first() if requested_stay_id else None
+        active_stay = active_stay or stays.first()
+        if active_stay is None:
+            raise PermissionDenied
+        return render(request, self.template_name, {'active_stay': active_stay, 'user': request.user})
 
 
 class BookingCreateView(LoginRequiredMixin, View):
@@ -82,6 +103,44 @@ class BookingCreateView(LoginRequiredMixin, View):
             'Your booking request was sent and is waiting for Admin review.',
         )
         return redirect('home')
+
+
+class CustomerBookingListView(LoginRequiredMixin, View):
+    template_name = 'bookings/my-bookings.html'
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request):
+        filter_form = CustomerBookingListFilterForm(request.GET)
+        bookings = Booking.objects.filter(customer=request.user).select_related('room').prefetch_related('stays')
+        if filter_form.is_valid():
+            query = filter_form.cleaned_data['q']
+            status = filter_form.cleaned_data['status']
+            if query:
+                search = Q(room__room_number__icontains=query) | Q(room__room_type__icontains=query)
+                booking_reference = query.removeprefix('#')
+                if booking_reference.isascii() and booking_reference.isdecimal() and len(booking_reference) <= 19:
+                    parsed_reference = int(booking_reference)
+                    if 0 < parsed_reference <= 2**63 - 1:
+                        search |= Q(pk=parsed_reference)
+                bookings = bookings.filter(search)
+            if status:
+                bookings = bookings.filter(status=status)
+        else:
+            bookings = bookings.none()
+
+        for booking in bookings:
+            booking.folio = calculate_booking_folio(booking)
+
+        return render(request, self.template_name, {
+            'bookings': bookings,
+            'filter_form': filter_form,
+            'search_query': request.GET.get('q', ''),
+        })
 
 
 class AdminBookingListView(SuperuserRequiredMixin, View):
