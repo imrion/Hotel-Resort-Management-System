@@ -1,128 +1,32 @@
 {% load static %}
 <aside class="sidebar" data-sidebar aria-label="Admin navigation">
-  <a class="brand" href="{% url 'admin_dashboard' %}"
-    ><img
-      src="{% static 'img/logo.svg' %}"
-      alt=""
-      width="30"
-      height="30"
-    />Saltwind Admin</a
-  >
+  <a class="brand" href="{% url 'admin_dashboard' %}">
+    <img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30" />Saltwind Admin
+  </a>
   <h2>Overview</h2>
-  <a
-    href="{% url 'admin_dashboard' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_dashboard"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Dashboard</a
-  >
+  <a href="{% url 'admin_dashboard' %}" {% if request.resolver_match.url_name == 'admin_dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+
+  {% url 'admin_room_list' as admin_room_list_url %}
+  {% url 'admin_food_list' as admin_food_list_url %}
+  {% url 'admin_service_list' as admin_service_list_url %}
+  {% if admin_room_list_url or admin_food_list_url or admin_service_list_url %}
   <h2>Manage</h2>
-  <a
-    href="{% url 'admin_room_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_room_list"
-    or
-    request.resolver_match.url_name=""
-    ="admin_room_form"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Rooms</a
-  ><a
-    href="{% url 'admin_food_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_food_list"
-    or
-    request.resolver_match.url_name=""
-    ="admin_food_form"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Food menu</a
-  ><a
-    href="{% url 'admin_service_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_service_list"
-    or
-    request.resolver_match.url_name=""
-    ="admin_service_form"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Services</a
-  >
+  {% if admin_room_list_url %}<a href="{{ admin_room_list_url }}">Rooms</a>{% endif %}
+  {% if admin_food_list_url %}<a href="{{ admin_food_list_url }}">Food menu</a>{% endif %}
+  {% if admin_service_list_url %}<a href="{{ admin_service_list_url }}">Services</a>{% endif %}
+  {% endif %}
+
+  {% url 'admin_booking_list' as admin_booking_list_url %}
+  {% url 'admin_current_guests' as admin_current_guests_url %}
+  {% url 'admin_bill_list' as admin_bill_list_url %}
+  {% url 'admin_guest_requests' as admin_guest_requests_url %}
+  {% url 'admin_customer_list' as admin_customer_list_url %}
+  {% if admin_booking_list_url or admin_current_guests_url or admin_bill_list_url or admin_guest_requests_url or admin_customer_list_url %}
   <h2>Operations</h2>
-  <a
-    href="{% url 'admin_booking_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_booking_list"
-    or
-    request.resolver_match.url_name=""
-    ="admin_booking_detail"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Bookings</a
-  ><a
-    href="{% url 'admin_current_guests' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_current_guests"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Checked-in guests</a
-  ><a
-    href="{% url 'admin_bill_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_bill_list"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Bills and payments</a
-  ><a
-    href="{% url 'admin_guest_requests' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_guest_requests"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Guest requests</a
-  ><a
-    href="{% url 'admin_customer_list' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="admin_customer_list"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    >Customers</a
-  >
+  {% if admin_booking_list_url %}<a href="{{ admin_booking_list_url }}">Bookings</a>{% endif %}
+  {% if admin_current_guests_url %}<a href="{{ admin_current_guests_url }}">Checked-in guests</a>{% endif %}
+  {% if admin_bill_list_url %}<a href="{{ admin_bill_list_url }}">Bills and payments</a>{% endif %}
+  {% if admin_guest_requests_url %}<a href="{{ admin_guest_requests_url }}">Guest requests</a>{% endif %}
+  {% if admin_customer_list_url %}<a href="{{ admin_customer_list_url }}">Customers</a>{% endif %}
+  {% endif %}
 </aside>

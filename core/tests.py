@@ -1,6 +1,7 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from accounts.models import User
 from rooms.models import Room
 from services.models import Service
 
@@ -87,3 +88,45 @@ class HomeViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Guest services will appear here soon.')
         self.assertNotContains(response, 'Unavailable item')
+
+
+class AdminDashboardAccessTests(TestCase):
+    def setUp(self):
+        self.dashboard_url = reverse('admin_dashboard')
+        self.customer = User.objects.create_user('dashboard-customer@example.com', 'Customer-pass-92!')
+        self.superuser = User.objects.create_superuser('dashboard-root@example.com', 'Root-pass-92!')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.dashboard_url)
+
+        self.assertRedirects(
+            response,
+            f'{reverse("accounts:login")}?next={self.dashboard_url}',
+        )
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_authenticated_customer_receives_custom_forbidden_response(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.dashboard_url)
+
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+
+    def test_only_superuser_can_render_custom_dashboard(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.dashboard_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-dashboard.html')
+
+    def test_builtin_admin_remains_independent(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse('admin:index'))
+        self.assertRedirects(
+            response,
+            f'{reverse("admin:login")}?next={reverse("admin:index")}',
+        )
+
+        self.client.force_login(self.superuser)
+        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)

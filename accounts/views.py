@@ -4,6 +4,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 
 from .forms import CustomerAuthenticationForm, CustomerProfileForm, CustomerRegistrationForm
@@ -16,9 +17,16 @@ class CustomerLoginView(LoginView):
     next_page = 'home'
 
     def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.is_superuser:
+            return redirect('admin_dashboard')
         if request.user.is_authenticated and request.user.role == User.Role.CUSTOMER:
             return redirect('home')
         return super().dispatch(request, *args, **kwargs)
+
+    def get_success_url(self):
+        if self.request.user.is_authenticated and self.request.user.is_superuser:
+            return reverse('admin_dashboard')
+        return super().get_success_url()
 
     def form_valid(self, form):
         messages.success(self.request, 'You are now signed in.', extra_tags='account')

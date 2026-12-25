@@ -152,6 +152,9 @@
   border: 1px solid;
   margin-bottom: var(--sp-4);
 }
+.account-messages {
+  margin-block: 1.5rem;
+}
 .alert p {
   margin: 0;
   flex: 1;

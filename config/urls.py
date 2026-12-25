@@ -18,13 +18,14 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
-from core.views import HomeView
+from core.views import AdminDashboardView, HomeView
 
 handler403 = 'core.views.custom_403'
 handler404 = 'core.views.custom_404'
 
 urlpatterns = [
     path('', HomeView.as_view(), name='home'),
+    path('admin/dashboard/', AdminDashboardView.as_view(), name='admin_dashboard'),
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
     path('bookings/', include('bookings.urls')),
