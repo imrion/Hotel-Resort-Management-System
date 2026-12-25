@@ -32,16 +32,14 @@
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">♨</span
     ><span class="stat__label">Recent order</span
-    ><strong class="stat__value">—</strong
-    ><a class="stat__note" href="{% url 'guest_orders' as guest_orders_url %}{{ guest_orders_url }}">View my orders →</a>
+    ><strong class="stat__value">{% if recent_order %}{{ recent_order.get_status_display }}{% else %}No recent orders{% endif %}</strong
+    ><span class="stat__note">{% if recent_order %}Order #{{ recent_order.pk }} · {{ recent_order.created_at|date:"M j, Y g:i A" }}{% else %}Your orders will appear here{% endif %}</span>
   </article>
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">♧</span
     ><span class="stat__label">Service requests</span
-    ><strong class="stat__value">—</strong
-    ><a class="stat__note" href="{% url 'guest_services' as guest_services_url %}{{ guest_services_url }}"
-      >Explore services →</a
-    >
+    ><strong class="stat__value">{{ pending_service_count }} Pending</strong
+    ><span class="stat__note">{% if latest_service_request %}{{ latest_service_request.service.name }} · {{ latest_service_request.get_status_display }} · {{ latest_service_request.created_at|date:"M j, Y g:i A" }}{% else %}No service requests yet{% endif %}</span>
   </article>
 </section>
 <section class="portal-panel guest-quick">
@@ -117,13 +115,22 @@
       <span class="guest-section-icon" aria-hidden="true">◷</span>Recent
       activities
     </h2>
-    <div class="empty-state">
-      <h3>Your activity will appear here</h3>
-      <p>
-        Order, booking and service updates will show here when connected to your
-        guest account.
-      </p>
-    </div>
+    {% if recent_activities %}
+      <div class="activity-list">
+        {% for activity in recent_activities %}
+          <article class="request-card">
+            <strong>{{ activity.title }}</strong>
+            <p>{{ activity.status }}</p>
+            <time>{{ activity.created_at|date:"M j, Y g:i A" }}</time>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No recent activity</h3>
+        <p>Food orders, service requests, and check-out updates will appear here.</p>
+      </div>
+    {% endif %}
   </section>
   <section class="portal-panel guest-stay">
     <h2>

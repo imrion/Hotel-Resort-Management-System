@@ -13,9 +13,11 @@ from urllib.parse import urlencode
 
 from accounts.models import User
 from core.permissions import SuperuserRequiredMixin
+from foods.models import FoodOrder
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
 from rooms.models import Room
+from services.models import ServiceRequest
 
 from .forms import (
     AdminBookingListFilterForm,
@@ -56,9 +58,45 @@ class GuestDashboardView(LoginRequiredMixin, View):
         )
         if not stays:
             raise PermissionDenied
+        food_orders = FoodOrder.objects.filter(stay=active_stay)
+        service_requests = ServiceRequest.objects.filter(stay=active_stay).select_related('service')
+        checkout_requests = CheckoutRequest.objects.filter(stay=active_stay)
+        recent_order = food_orders.order_by('-created_at').first()
+        latest_service_request = service_requests.order_by('-created_at').first()
+        recent_activities = [
+            {
+                'title': f'Food order #{order.pk}',
+                'status': order.get_status_display(),
+                'created_at': order.created_at,
+            }
+            for order in food_orders.order_by('-created_at')[:5]
+        ]
+        recent_activities.extend(
+            {
+                'title': f'Service request: {service_request.service.name}',
+                'status': service_request.get_status_display(),
+                'created_at': service_request.created_at,
+            }
+            for service_request in service_requests.order_by('-created_at')[:5]
+        )
+        recent_activities.extend(
+            {
+                'title': f'Checkout request #{checkout_request.pk}',
+                'status': checkout_request.get_status_display(),
+                'created_at': checkout_request.requested_at,
+            }
+            for checkout_request in checkout_requests.order_by('-requested_at')[:5]
+        )
+        recent_activities.sort(key=lambda activity: activity['created_at'], reverse=True)
         return render(request, self.template_name, {
             'active_stay': active_stay,
             'active_stays': stays,
+            'recent_order': recent_order,
+            'pending_service_count': service_requests.filter(
+                status=ServiceRequest.Status.REQUESTED,
+            ).count(),
+            'latest_service_request': latest_service_request,
+            'recent_activities': recent_activities[:8],
             'user': request.user,
         })
 

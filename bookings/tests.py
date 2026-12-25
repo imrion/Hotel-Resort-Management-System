@@ -83,6 +83,32 @@ class GuestDashboardAccessTests(TestCase):
         self.assertEqual(response.context['active_stay'], second)
         self.assertEqual(response.context['active_stays'], [first, second])
 
+    def test_dashboard_activity_is_scoped_to_selected_stay(self):
+        selected = self.make_stay(self.customer)
+        other = self.make_stay(self.customer)
+        service = Service.objects.create(name='Extra towels', price='0.00')
+        selected_order = FoodOrder.objects.create(stay=selected, status=FoodOrder.Status.PREPARING)
+        FoodOrder.objects.create(stay=other, status=FoodOrder.Status.DELIVERED)
+        ServiceRequest.objects.create(
+            stay=selected, service=service, quantity=1, unit_price_snapshot='0.00',
+            status=ServiceRequest.Status.REQUESTED,
+        )
+        ServiceRequest.objects.create(
+            stay=other, service=service, quantity=1, unit_price_snapshot='0.00',
+            status=ServiceRequest.Status.REQUESTED,
+        )
+        CheckoutRequest.objects.create(stay=selected)
+        CheckoutRequest.objects.create(stay=other)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': selected.pk})
+
+        self.assertEqual(response.context['recent_order'], selected_order)
+        self.assertEqual(response.context['pending_service_count'], 1)
+        self.assertEqual(len(response.context['recent_activities']), 3)
+        self.assertContains(response, 'Food order')
+        self.assertContains(response, 'Extra towels')
+
 
 class CustomerBookingRequestTests(TestCase):
     def setUp(self):
