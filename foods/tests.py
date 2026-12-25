@@ -120,6 +120,15 @@ class GuestFoodOrderingTests(TestCase):
         self.assertNotContains(response, f'Order #{other_order.pk}')
         self.assertNotContains(response, f'Order #{foreign_order.pk}')
 
+    def test_customer_sees_staff_note_on_owned_order(self):
+        stay = self.make_stay(self.customer)
+        FoodOrder.objects.create(stay=stay, staff_note='Preparing your meal.')
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.history_url, {'stay': stay.pk})
+
+        self.assertContains(response, 'Preparing your meal.')
+
     def test_active_checkout_still_blocks_order_submission(self):
         stay = self.make_stay(self.customer)
         CheckoutRequest.objects.create(stay=stay)

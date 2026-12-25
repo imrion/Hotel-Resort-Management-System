@@ -1,11 +1,12 @@
 {% extends "base/guest_base.html" %}
 {% block title %}My orders | Saltwind Resort{% endblock %}
+{% block body_class %}portal portal--orders{% endblock %}
 {% block portal_title %}My orders{% endblock %}
 {% block content %}
 <div class="page-head"><div><span class="eyebrow">Your resort requests</span><h1>My orders</h1></div><a class="btn btn--primary" href="{% url 'guest_food_order' %}?stay={{ active_stay.pk }}">Order food</a></div>
 {% if active_stays|length > 1 %}<section class="portal-note row" aria-label="Choose an active stay"><strong>Your active stays</strong>{% for stay in active_stays %}<a class="btn btn--ghost btn--sm" href="?stay={{ stay.pk }}">Booking #{{ stay.booking_id }} · Stay #{{ stay.pk }}{% if stay.pk == active_stay.pk %} · Current{% endif %}</a>{% endfor %}</section>{% endif %}
 <section class="portal-panel"><h2>Order history · Stay #{{ active_stay.pk }}</h2>
-  {% if orders %}<div class="portal-grid">{% for order in orders %}<article class="request-card"><div class="row row--between"><h3>Order #{{ order.pk }}</h3><span class="badge">{{ order.get_status_display }}</span></div><time>{{ order.created_at|date:"M j, Y g:i A" }}</time><ul>{% for item in order.items.all %}<li>{{ item.food.name }} × {{ item.quantity }} · BDT {{ item.unit_price_snapshot|floatformat:2 }}</li>{% endfor %}</ul><strong>Total: BDT {{ order.total|floatformat:2 }}</strong></article>{% endfor %}</div>
+  {% if orders %}<div class="portal-grid">{% for order in orders %}<article class="request-card"><div class="row row--between"><h3>Order #{{ order.pk }}</h3><span class="badge">{{ order.get_status_display }}</span></div><time>{{ order.created_at|date:"M j, Y g:i A" }}</time><ul>{% for item in order.items.all %}<li>{{ item.food.name }} × {{ item.quantity }} · BDT {{ item.unit_price_snapshot|floatformat:2 }}</li>{% endfor %}</ul><strong>Total: BDT {{ order.total|floatformat:2 }}</strong>{% if order.staff_note %}<p><strong>Resort update:</strong> {{ order.staff_note|linebreaksbr }}</p>{% endif %}</article>{% endfor %}</div>
   {% else %}<div class="empty-state"><h3>No orders for this stay yet</h3><p>Your food orders and their current statuses will appear here.</p></div>{% endif %}
 </section>
 <section class="portal-note"><strong>Need help with an order?</strong><p>Use the resort's existing contact option from the <a href="{% url 'home' %}">public website</a>.</p></section>

@@ -107,7 +107,7 @@
         <input type="hidden" name="status_filter" value="{{ selected_status }}" />
         <input type="hidden" name="q" value="{{ query }}" />
         <label for="staff-note-{{ order.pk }}">Staff note</label>
-        <textarea id="staff-note-{{ order.pk }}" name="staff_note" rows="2"></textarea>
+        <textarea id="staff-note-{{ order.pk }}" name="staff_note" rows="2">{{ order.staff_note }}</textarea>
         <label for="new-status-{{ order.pk }}">Update status</label>
         <select id="new-status-{{ order.pk }}" name="new_status" required>
           <option value="">Choose status</option>

@@ -529,10 +529,12 @@ body.portal:not(.portal--admin)::before {
     url("https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=2200&q=88")
       center/cover no-repeat;
 }
-body.portal--food-order::before {
+body.portal--food-order::before,
+body.portal--orders::before {
   display: none;
 }
-body.portal--food-order {
+body.portal--food-order,
+body.portal--orders {
   background-color: #0b1420;
   background-image:
     radial-gradient(ellipse at 16% 8%, rgba(43, 111, 127, 0.22), transparent 36%),
