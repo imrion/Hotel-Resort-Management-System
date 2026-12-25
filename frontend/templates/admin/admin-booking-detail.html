@@ -1,125 +1,232 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title %}Booking
-#1042 | Saltwind Resort{% endblock %} {% block content %}
-<div
-  data-booking-detail
-  data-booking-status="CONFIRMED"
-  data-stay-status="NOT_ARRIVED"
->
+{% extends "base/admin_base.html" %} {% block title %}Booking #{{ booking.pk }}
+| Saltwind Resort{% endblock %} {% block content %}
+<div>
   <nav aria-label="Breadcrumb">
     <ol class="breadcrumb">
       <li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
       <li><a href="{% url 'admin_booking_list' %}">Bookings</a></li>
-      <li aria-current="page">#<span data-booking-id>1042</span></li>
+      <li aria-current="page">#{{ booking.pk }}</li>
     </ol>
   </nav>
   <div class="page-head">
-    <h1>Booking #<span data-booking-id>1042</span></h1>
+    <h1>Booking #{{ booking.pk }}</h1>
     <div class="row">
-      <span class="badge badge--confirmed" data-booking-status>Confirmed</span
-      ><span class="badge" data-stay-status>Not Arrived</span>
+      {% if booking.status == 'PENDING' %}<span class="badge badge--pending">{{ booking.get_status_display }}</span>
+      {% elif booking.status == 'CONFIRMED' %}<span class="badge badge--confirmed">{{ booking.get_status_display }}</span>
+      {% elif booking.status == 'REJECTED' %}<span class="badge badge--rejected">{{ booking.get_status_display }}</span>
+      {% elif booking.status == 'CANCELLED' %}<span class="badge badge--cancelled">{{ booking.get_status_display }}</span>
+      {% else %}<span class="badge badge--completed">{{ booking.get_status_display }}</span>{% endif %}
+      {% if booking.financial_status == 'SETTLED' %}<span class="badge badge--paid">{{ booking.get_financial_status_display }}</span>
+      {% elif booking.financial_status == 'OUTSTANDING' %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>
+      {% elif booking.financial_status == 'PARTIALLY_PAID' %}<span class="badge badge--pending">{{ booking.get_financial_status_display }}</span>
+      {% else %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>{% endif %}
     </div>
   </div>
+  {% for message in messages %}
+  <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+  {% endfor %}
   <div class="grid grid--2">
-    <div class="card">
-      <h2 class="card__title">Booking request</h2>
+    <section class="card">
+      <h2 class="card__title">Booking and guest</h2>
       <dl class="summary">
         <dt>Guest</dt>
-        <dd data-booking-guest>Rahim Uddin</dd>
+        <dd>{{ booking.customer.get_full_name|default:booking.customer.email }}</dd>
+        <dt>Email</dt>
+        <dd>{{ booking.customer.email }}</dd>
         <dt>Phone</dt>
-        <dd data-booking-phone>01700001042</dd>
-        <dt>Stay ID</dt>
-        <dd data-stay-id>1042</dd>
+        <dd>{{ booking.customer.phone|default:'—' }}</dd>
         <dt>Room</dt>
-        <dd data-booking-room>Deluxe Sea View (204)</dd>
-        <dt>Dates</dt>
-        <dd data-booking-dates>10 Jan &ndash; 12 Jan 2027 (2 nights)</dd>
+        <dd>{{ booking.room.room_type }} ({{ booking.room.room_number }})</dd>
+        <dt>Booking dates</dt>
+        <dd>{{ booking.check_in|date:'d M Y' }} – {{ booking.check_out|date:'d M Y' }} ({{ booking.reserved_nights }} nights)</dd>
         <dt>Guests</dt>
-        <dd data-booking-guests>2</dd>
-        <dt>Sent</dt>
-        <dd data-booking-sent>07 Dec 2026</dd>
-        <dt>Check-in time</dt>
-        <dd data-check-in-at>Not checked in</dd>
-        <dt>Check-out time</dt>
-        <dd data-check-out-at>Not checked out</dd>
+        <dd>{{ booking.guest_count }}</dd>
+        <dt>Nightly rate snapshot</dt>
+        <dd>BDT {{ booking.nightly_rate_snapshot|floatformat:'-2' }}</dd>
+        <dt>Created</dt>
+        <dd>{{ booking.created_at|date:'d M Y, H:i' }}</dd>
+        <dt>Last updated</dt>
+        <dd>{{ booking.updated_at|date:'d M Y, H:i' }}</dd>
       </dl>
-    </div>
-    <div class="card">
-      <h2 class="card__title">Bill</h2>
+    </section>
+    <section class="card">
+      <h2 class="card__title">Bill summary</h2>
       <dl class="summary">
-        <dt>Room</dt>
-        <dd data-booking-room-charge>BDT 8,000</dd>
-        <dt>Extra food</dt>
-        <dd data-booking-food>BDT 500</dd>
-        <dt>Extra services</dt>
-        <dd data-booking-services>BDT 300</dd>
-        <dt>Total</dt>
-        <dd><strong data-booking-total>BDT 8,800</strong></dd>
+        <dt>Room charges</dt>
+        <dd>BDT {{ folio.room_charge|floatformat:'-2' }}</dd>
+        <dt>Food charges</dt>
+        <dd>BDT {{ food_charges|floatformat:'-2' }}</dd>
+        <dt>Service charges</dt>
+        <dd>BDT {{ service_charges|floatformat:'-2' }}</dd>
+        <dt>Gross total</dt>
+        <dd><strong>BDT {{ folio.gross_total|floatformat:'-2' }}</strong></dd>
+        <dt>Verified payments</dt>
+        <dd>BDT {{ folio.verified_payments|floatformat:'-2' }}</dd>
+        <dt>Verified refunds</dt>
+        <dd>BDT {{ folio.verified_refunds|floatformat:'-2' }}</dd>
+        <dt>Net paid</dt>
+        <dd>BDT {{ folio.net_paid_total|floatformat:'-2' }}</dd>
+        <dt>Balance due</dt>
+        <dd>BDT {{ folio.balance_due|floatformat:'-2' }}</dd>
+        {% if folio.credit_balance %}
+        <dt>Credit balance</dt>
+        <dd>BDT {{ folio.credit_balance|floatformat:'-2' }}</dd>
+        {% endif %}
       </dl>
+      <p class="muted">Booking financial status: {{ booking.get_financial_status_display }}</p>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="booking-stays-title">
+    <h2 class="card__title" id="booking-stays-title">Stays</h2>
+    {% if stays %}
+    <div class="grid grid--2">
+      {% for stay in stays %}
+      <article class="card">
+        <div class="page-head">
+          <h3>Stay #{{ stay.pk }}</h3>
+          {% if stay.status == 'CHECKED_IN' %}<span class="badge badge--confirmed">{{ stay.get_status_display }}</span>
+          {% elif stay.status == 'CHECKED_OUT' %}<span class="badge badge--completed">{{ stay.get_status_display }}</span>
+          {% else %}<span class="badge">{{ stay.get_status_display }}</span>{% endif %}
+        </div>
+        <dl class="summary">
+          <dt>Stay dates</dt>
+          <dd>{{ stay.segment_start_date|date:'d M Y' }} – {{ stay.segment_end_date|date:'d M Y' }}</dd>
+          <dt>Physical check-in</dt>
+          <dd>{{ stay.actual_check_in_at|date:'d M Y, H:i'|default:'Not checked in' }}</dd>
+          <dt>Checked in by</dt>
+          <dd>{% if stay.checked_in_by %}{{ stay.checked_in_by.get_full_name|default:stay.checked_in_by.email }}{% else %}—{% endif %}</dd>
+          <dt>Identity verification</dt>
+          <dd>{{ stay.identity_verification_method|default:'—' }}</dd>
+          <dt>Identity verified at</dt>
+          <dd>{{ stay.identity_verified_at|date:'d M Y, H:i'|default:'—' }}</dd>
+          <dt>Identity verified by</dt>
+          <dd>{% if stay.identity_verified_by %}{{ stay.identity_verified_by.get_full_name|default:stay.identity_verified_by.email }}{% else %}—{% endif %}</dd>
+          <dt>Physical check-out</dt>
+          <dd>{{ stay.actual_check_out_at|date:'d M Y, H:i'|default:'Not checked out' }}</dd>
+          <dt>Checked out by</dt>
+          <dd>{% if stay.checked_out_by %}{{ stay.checked_out_by.get_full_name|default:stay.checked_out_by.email }}{% else %}—{% endif %}</dd>
+        </dl>
+        {% if booking.status == 'CONFIRMED' and stay.status == 'NOT_ARRIVED' %}
+        <form class="form-actions" method="post" action="{% url 'admin_booking_check_in' booking.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="stay_id" value="{{ stay.pk }}" />
+          <div class="field"><label for="guest-name-{{ stay.pk }}">Arriving guest name</label><input id="guest-name-{{ stay.pk }}" name="guest_name" value="{{ booking.customer.get_full_name }}" required /></div>
+          <div class="field"><label for="guest-phone-{{ stay.pk }}">Guest phone</label><input id="guest-phone-{{ stay.pk }}" name="guest_phone" value="{{ booking.customer.phone }}" required /></div>
+          <div class="field"><label for="identity-method-{{ stay.pk }}">Identity verification method</label><input id="identity-method-{{ stay.pk }}" name="identity_verification_method" maxlength="50" placeholder="Government ID" required /></div>
+          <label><input type="checkbox" name="identity_confirmed" required /> I verified the guest identity</label>
+          <label><input type="checkbox" name="booking_confirmed" required /> I verified the Booking details</label>
+          <button class="btn btn--primary" type="submit">Check In Stay #{{ stay.pk }}</button>
+        </form>
+        {% elif stay.status == 'CHECKED_IN' %}
+        {% with checkout=stay.active_checkout_request %}
+        {% if checkout %}
+          {% if checkout.status == 'REQUESTED' %}
+          <form method="post" action="{% url 'admin_checkout_review_bill' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--primary" type="submit">Review Checkout Bill</button>
+          </form>
+          {% elif checkout.status == 'BILL_REVIEWED' %}
+          <form method="post" action="{% url 'admin_checkout_verify_payment' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--primary" type="submit">Verify Checkout Payment</button>
+          </form>
+          {% elif checkout.status == 'PAYMENT_VERIFIED' %}
+          <form class="form-actions" method="post" action="{% url 'admin_checkout_inspect_room' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}
+            <div class="field"><label for="inspection-result-{{ stay.pk }}">Room inspection</label><select id="inspection-result-{{ stay.pk }}" name="result" required><option value="PASSED">Passed</option><option value="FAILED">Failed</option></select></div>
+            <div class="field"><label for="inspection-notes-{{ stay.pk }}">Inspection notes</label><textarea id="inspection-notes-{{ stay.pk }}" name="notes" rows="2"></textarea></div>
+            <button class="btn btn--primary" type="submit">Record Room Inspection</button>
+          </form>
+          {% elif checkout.status == 'ROOM_INSPECTED' and checkout.inspection_result == 'PASSED' %}
+          <form method="post" action="{% url 'admin_booking_check_out' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--danger" type="submit">Complete Check Out for Stay #{{ stay.pk }}</button>
+          </form>
+          {% else %}
+          <p class="muted">This checkout request requires resolution before the Stay can be checked out.</p>
+          {% endif %}
+        {% else %}
+        <p class="muted">Check out is available after the guest submits a Checkout Request.</p>
+        {% endif %}
+        {% endwith %}
+        {% endif %}
+      </article>
+      {% endfor %}
     </div>
-  </div>
-  <div class="form-actions">
-    <button class="btn btn--primary" data-booking-action="approve">
-      Approve</button
-    ><button class="btn btn--danger" data-booking-action="reject">Reject</button
-    ><button class="btn btn--primary" data-booking-action="check-in">
-      Check In</button
-    ><button class="btn btn--danger" data-booking-action="check-out" hidden>
-      Check Out</button
-    ><a class="btn btn--ghost" href="{% url 'admin_booking_list' %}"
-      >Back to bookings</a
-    >
-  </div>
-  <section
-    class="card checkin-verification"
-    data-checkin-panel
-    hidden
-    aria-labelledby="checkin-title"
-  >
-    <h2 class="card__title" id="checkin-title">Verify arriving guest</h2>
-    <p class="muted" data-checkin-booking></p>
-    <form data-checkin-form novalidate>
-      <div class="form-grid">
-        <div class="field">
-          <label for="checkin-guest-name">Arriving guest name</label
-          ><input
-            id="checkin-guest-name"
-            name="guest_name"
-            autocomplete="off"
-            required
-          />
-        </div>
-        <div class="field">
-          <label for="checkin-guest-phone">Guest phone number</label
-          ><input
-            id="checkin-guest-phone"
-            name="guest_phone"
-            type="tel"
-            autocomplete="off"
-            required
-          />
-        </div>
-      </div>
-      <label class="checkin-verification__confirm"
-        ><input type="checkbox" name="identity_verified" required /> I checked
-        the arriving guest’s identity and confirm it matches the
-        reservation.</label
-      ><label class="checkin-verification__confirm"
-        ><input type="checkbox" name="booking_verified" required /> I verified
-        the booking, room, and reservation dates.</label
-      >
-      <p class="form-error" data-checkin-error role="alert" hidden></p>
-      <div class="form-actions">
-        <button class="btn btn--primary" type="submit">
-          Verify and Check In</button
-        ><button class="btn btn--ghost" type="button" data-checkin-cancel>
-          Cancel
-        </button>
-      </div>
+    {% else %}
+    <p class="muted">No Stay</p>
+    {% if booking.status == 'CONFIRMED' %}
+    <form class="form-actions" method="post" action="{% url 'admin_booking_check_in' booking.pk %}">
+      {% csrf_token %}
+      <div class="field"><label for="new-guest-name">Arriving guest name</label><input id="new-guest-name" name="guest_name" value="{{ booking.customer.get_full_name }}" required /></div>
+      <div class="field"><label for="new-guest-phone">Guest phone</label><input id="new-guest-phone" name="guest_phone" value="{{ booking.customer.phone }}" required /></div>
+      <div class="field"><label for="new-identity-method">Identity verification method</label><input id="new-identity-method" name="identity_verification_method" maxlength="50" placeholder="Government ID" required /></div>
+      <label><input type="checkbox" name="identity_confirmed" required /> I verified the guest identity</label>
+      <label><input type="checkbox" name="booking_confirmed" required /> I verified the Booking details</label>
+      <button class="btn btn--primary" type="submit">Create Stay and Check In</button>
     </form>
+    {% endif %}
+    {% endif %}
   </section>
+
+  <section class="card" aria-labelledby="booking-payments-title">
+    <h2 class="card__title" id="booking-payments-title">Payment transactions</h2>
+    {% if payment_transactions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Transaction</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th>Stay</th>
+            <th>Submitted</th>
+            <th>Verified by / at</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for transaction in payment_transactions %}
+          <tr>
+            <td>#{{ transaction.pk }}{% if transaction.refund_of_id %}<br /><span class="muted">Refund of #{{ transaction.refund_of_id }}</span>{% endif %}</td>
+            <td>{{ transaction.get_transaction_type_display }}</td>
+            <td>BDT {{ transaction.amount|floatformat:'-2' }}</td>
+            <td>{{ transaction.get_method_display }}</td>
+            <td>
+              {% if transaction.status == 'PAID' %}<span class="badge badge--paid">{{ transaction.get_status_display }}</span>
+              {% elif transaction.status == 'PENDING' %}<span class="badge badge--pending">{{ transaction.get_status_display }}</span>
+              {% elif transaction.status == 'FAILED' %}<span class="badge badge--cancelled">{{ transaction.get_status_display }}</span>
+              {% else %}<span class="badge badge--completed">{{ transaction.get_status_display }}</span>{% endif %}
+            </td>
+            <td>{% if transaction.stay_id %}Stay #{{ transaction.stay_id }}{% else %}Booking-level{% endif %}</td>
+            <td>{{ transaction.submitted_at|date:'d M Y, H:i' }}</td>
+            <td>{% if transaction.verified_by %}{{ transaction.verified_by.get_full_name|default:transaction.verified_by.email }}<br />{{ transaction.verified_at|date:'d M Y, H:i' }}{% else %}Not verified{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><h3>No payment transactions</h3><p class="muted">No payment or refund records are linked to this Booking.</p></div>
+    {% endif %}
+  </section>
+
+  <div class="form-actions">
+    {% if booking.status == 'PENDING' %}
+    <form method="post" action="{% url 'admin_booking_confirm' booking.pk %}">
+      {% csrf_token %}
+      <button class="btn btn--primary" type="submit">Approve</button>
+    </form>
+    <form method="post" action="{% url 'admin_booking_reject' booking.pk %}">
+      {% csrf_token %}
+      <button class="btn btn--danger" type="submit">Reject</button>
+    </form>
+    {% else %}
+    <button class="btn btn--primary" type="button" disabled aria-disabled="true">Approve</button>
+    <button class="btn btn--danger" type="button" disabled aria-disabled="true">Reject</button>
+    {% endif %}
+    {% if booking.status != 'CONFIRMED' %}<button class="btn btn--primary" type="button" disabled aria-disabled="true">Check In</button>{% endif %}
+    {% if not stays %}<button class="btn btn--danger" type="button" disabled aria-disabled="true">Check Out</button>{% endif %}
+    <a class="btn btn--ghost" href="{% url 'admin_booking_list' %}">Back to bookings</a>
+  </div>
 </div>
-{% endblock %} {% block extra_js %}
-<script src="{% static 'js/interactions.js' %}" defer></script>
-<script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'js/charts.js' %}" defer></script>
 {% endblock %}

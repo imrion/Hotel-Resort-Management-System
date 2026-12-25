@@ -1,24 +1,35 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title %}Bills
-and payments | Saltwind Resort{% endblock %} {% block content %}
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Bills and payments | Saltwind Resort{% endblock %}
+{% block content %}
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
     <h1>Bills and payments</h1>
   </div>
 </div>
-<div class="toolbar">
+{% for message in messages %}
+<div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+{% endfor %}
+<form class="toolbar" method="get" action="{% url 'admin_bill_list' %}">
   <input
     type="search"
+    name="q"
     placeholder="Search bills"
     aria-label="Search bills"
-    data-filter-table="bl-t"
-  /><select aria-label="Filter" data-filter-table="bl-t" data-filter-col="4">
-    <option value="">All</option>
-    <option>paid</option>
-    <option>unpaid</option>
+    value="{{ filter_form.q.value|default_if_none:'' }}"
+  />
+  <select name="status" aria-label="Filter bills by payment status">
+    {% for value, label in filter_form.fields.status.choices %}
+    <option value="{{ value }}"{% if filter_form.status.value == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
   </select>
-</div>
-<div class="table-wrap">
+  <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+</form>
+{% if filter_form.errors %}
+<div class="alert alert--error" role="alert">Please enter a valid search and payment status.</div>
+{% endif %}
+<div class="table-wrap"{% if not bookings %} hidden{% endif %}>
   <table id="bl-t">
     <thead>
       <tr>
@@ -27,69 +38,63 @@ and payments | Saltwind Resort{% endblock %} {% block content %}
         <th>Booking status</th>
         <th class="num">Total (BDT)</th>
         <th>Payment</th>
-        <th></th>
+        <th>Actions</th>
       </tr>
     </thead>
     <tbody>
-      <tr>
-        <td>#1041</td>
-        <td>Nadia Karim</td>
-        <td><span class="badge badge--confirmed">Confirmed</span></td>
-        <td>19,500</td>
-        <td><span class="badge badge--unpaid">Unpaid</span></td>
+      {% for booking in bookings %}
+      <tr data-booking-row data-booking-id="{{ booking.pk }}">
+        <td>#{{ booking.pk }}</td>
+        <td>{{ booking.customer.get_full_name|default:booking.customer.email }}</td>
         <td>
-          <button
-            class="btn btn--primary btn--sm"
-            data-modal-open="pay-modal"
-            data-record-id="1041"
-            data-action="mark-paid"
-            data-confirm-text="Mark booking #1041 as paid?"
-          >
-            Mark paid
-          </button>
+          {% if booking.status == 'CONFIRMED' %}<span class="badge badge--confirmed">{{ booking.get_status_display }}</span>
+          {% elif booking.status == 'PENDING' %}<span class="badge badge--pending">{{ booking.get_status_display }}</span>
+          {% elif booking.status == 'REJECTED' or booking.status == 'CANCELLED' %}<span class="badge badge--rejected">{{ booking.get_status_display }}</span>
+          {% else %}<span class="badge badge--completed">{{ booking.get_status_display }}</span>{% endif %}
+        </td>
+        <td class="num">{{ booking.folio.gross_total|floatformat:'-2' }}</td>
+        <td>
+          {% if booking.financial_status == 'SETTLED' %}<span class="badge badge--paid">{{ booking.get_financial_status_display }}</span>
+          {% elif booking.financial_status == 'PARTIALLY_PAID' %}<span class="badge badge--pending">{{ booking.get_financial_status_display }}</span>
+          {% else %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>{% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            {% if booking.status == 'PENDING' %}
+            <a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}">Review</a>
+            {% endif %}
+            {% for transaction in booking.pending_transactions %}
+            <form method="post" action="{% url 'admin_payment_verify' transaction.pk %}">
+              {% csrf_token %}
+              {% if filter_form.q.value %}<input type="hidden" name="q" value="{{ filter_form.q.value }}" />{% endif %}
+              {% if filter_form.status.value %}<input type="hidden" name="status" value="{{ filter_form.status.value }}" />{% endif %}
+              <span class="muted">#{{ transaction.pk }} · {{ transaction.get_transaction_type_display }} · BDT {{ transaction.amount|floatformat:'-2' }} · {{ transaction.get_method_display }}{% if transaction.external_reference %} · Ref {{ transaction.external_reference }}{% endif %}</span>
+              <input type="text" name="note" maxlength="500" aria-label="Verification note for transaction {{ transaction.pk }}" placeholder="Verification note (optional)" />
+              <button class="btn btn--primary btn--sm" type="submit" name="accepted" value="yes">{% if transaction.transaction_type == 'REFUND' %}Verify refund{% else %}Verify paid{% endif %}</button>
+              <button class="btn btn--ghost btn--sm" type="submit" name="accepted" value="no">{% if transaction.transaction_type == 'REFUND' %}Decline refund{% else %}Mark failed{% endif %}</button>
+            </form>
+            {% empty %}
+              {% if booking.has_verified_payment %}
+              <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Refund review required</button>
+              {% elif booking.payment_transactions.all %}
+              <span class="muted">No pending payment verification</span>
+              {% else %}
+              <span class="muted">No payment submitted</span>
+              {% endif %}
+            {% endfor %}
+          </div>
         </td>
       </tr>
-      <tr>
-        <td>#1040</td>
-        <td>Sohel Rana</td>
-        <td><span class="badge badge--completed">Completed</span></td>
-        <td>2,500</td>
-        <td><span class="badge badge--paid">Paid</span></td>
-        <td>
-          <button
-            class="btn btn--ghost btn--sm"
-            data-modal-open="pay-modal"
-            data-record-id="1040"
-            data-action="refund-review"
-            data-confirm-text="Paid transactions cannot be reversed from this screen. Review the refund policy first."
-            disabled
-          >
-            Refund review required
-          </button>
-        </td>
-      </tr>
-      <tr>
-        <td>#1042</td>
-        <td>Rahim Uddin</td>
-        <td><span class="badge badge--pending">Pending</span></td>
-        <td>8,800</td>
-        <td><span class="badge badge--unpaid">Unpaid</span></td>
-        <td>
-          <a
-            class="btn btn--ghost btn--sm"
-            href="{% url 'admin_booking_detail' %}?booking=1042"
-            >Review</a
-          >
-        </td>
-      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
-<div class="empty-state" data-empty-for="bl-t" hidden>
+<div class="empty-state"{% if bookings %} hidden{% endif %}>
   <h3>No bills found</h3>
-  <p class="muted">Change the search or payment filter.</p>
+  <p class="muted">Change the search or payment status filter.</p>
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+{% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>
