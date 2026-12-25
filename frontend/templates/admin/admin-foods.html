@@ -1,23 +1,33 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title %}Food
-menu | Saltwind Resort{% endblock %} {% block content %}
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Food menu | Saltwind Resort{% endblock %}
+{% block content %}
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
     <h1>Food menu</h1>
   </div>
-  <a class="btn btn--primary" href="{% url 'admin_food_form' %}"
-    >Add food item</a
-  >
+  <button class="btn btn--primary" type="button" disabled aria-disabled="true">Add food item</button>
 </div>
-<div class="toolbar">
+<form class="toolbar" method="get" action="{% url 'admin_food_list' %}">
   <input
     type="search"
+    name="q"
     placeholder="Search dishes"
     aria-label="Search dishes"
-    data-filter-table="foods-t"
+    value="{{ filter_form.q.value|default_if_none:'' }}"
   />
-</div>
-<div class="table-wrap">
+  <select name="availability" aria-label="Filter foods by availability">
+    {% for value, label in filter_form.fields.availability.choices %}
+    <option value="{{ value }}"{% if filter_form.availability.value == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+</form>
+{% if filter_form.errors %}
+<div class="alert alert--error" role="alert">Please enter a valid search and availability filter.</div>
+{% endif %}
+<div class="table-wrap"{% if not foods %} hidden{% endif %}>
   <table id="foods-t">
     <thead>
       <tr>
@@ -28,125 +38,33 @@ menu | Saltwind Resort{% endblock %} {% block content %}
       </tr>
     </thead>
     <tbody>
+      {% for food in foods %}
       <tr>
-        <td>Hilsa Curry Set</td>
-        <td>700</td>
-        <td><span class="badge badge--paid">Available</span></td>
+        <td>{{ food.name }}</td>
+        <td class="num">{{ food.price|floatformat:'-2' }}</td>
+        <td>
+          {% if food.is_available %}
+          <span class="badge badge--paid">Available</span>
+          {% else %}
+          <span class="badge badge--cancelled">Unavailable</span>
+          {% endif %}
+        </td>
         <td>
           <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_food_form' %}?food_name=Hilsa+Curry+Set&price=700&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Hilsa Curry Set"
-              data-action="delete"
-              data-confirm-text="Delete Hilsa Curry Set? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
+            <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Edit</button>
+            <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Delete</button>
           </div>
         </td>
       </tr>
-      <tr>
-        <td>Grilled Prawn Platter</td>
-        <td>850</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_food_form' %}?food_name=Grilled+Prawn+Platter&price=850&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Grilled Prawn Platter"
-              data-action="delete"
-              data-confirm-text="Delete Grilled Prawn Platter? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      <tr>
-        <td>Chicken Biryani</td>
-        <td>300</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_food_form' %}?food_name=Chicken+Biryani&price=300&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Chicken Biryani"
-              data-action="delete"
-              data-confirm-text="Delete Chicken Biryani? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      <tr>
-        <td>Fresh Fruit Bowl</td>
-        <td>200</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_food_form' %}?food_name=Fresh+Fruit+Bowl&price=200&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Fresh Fruit Bowl"
-              data-action="delete"
-              data-confirm-text="Delete Fresh Fruit Bowl? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      <tr>
-        <td>Club Sandwich</td>
-        <td>320</td>
-        <td><span class="badge badge--cancelled">Sold out</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_food_form' %}?food_name=Club+Sandwich&price=320&availability=0"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Club Sandwich"
-              data-action="delete"
-              data-confirm-text="Delete Club Sandwich? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
-<div class="empty-state" data-empty-for="foods-t" hidden>
-  <h3>No food menu found</h3>
-  <p class="muted">Change the search or add a new entry.</p>
+<div class="empty-state"{% if foods %} hidden{% endif %}>
+  <h3>No food items found</h3>
+  <p class="muted">Change the search or availability filter to see food items.</p>
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+{% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
-<script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'js/charts.js' %}" defer></script>
 {% endblock %}

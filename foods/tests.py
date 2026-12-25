@@ -17,6 +17,108 @@ from rooms.models import Room
 from .models import Food, FoodOrder, FoodOrderItem
 
 
+class AdminFoodListTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_food_list')
+        self.superuser = User.objects.create_superuser('food-list-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('food-list-customer@example.com', 'Customer-pass-92!')
+
+    def create_food(self, name, category='', description='', is_available=True, price='250.00'):
+        return Food.objects.create(
+            name=name,
+            category=category,
+            description=description,
+            price=price,
+            is_available=is_available,
+        )
+
+    def test_superuser_sees_database_foods_and_active_sidebar_link(self):
+        food = self.create_food('Garden Soup', 'Soup', 'Seasonal vegetables')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-foods.html')
+        self.assertEqual(list(response.context['foods']), [food])
+        self.assertContains(response, 'Garden Soup')
+        self.assertContains(response, '250')
+        self.assertContains(response, 'Available')
+        self.assertContains(response, f'href="{self.url}" aria-current="page">Food menu</a>')
+        self.assertContains(response, 'Add food item')
+        self.assertContains(response, 'disabled aria-disabled="true">Edit</button>')
+        self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
+        self.assertNotContains(response, 'Hilsa Curry Set')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_authenticated_non_superuser_receives_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+
+    def test_search_matches_name_category_and_description(self):
+        by_name = self.create_food('Citrus Tart', 'Dessert', 'Buttery pastry')
+        by_category = self.create_food('Garden Bowl', 'Coastal brunch', 'Fresh greens')
+        by_description = self.create_food('Evening Plate', 'Dinner', 'Harbor harvest special')
+        self.client.force_login(self.superuser)
+
+        for query, expected in (
+            ('citrus tart', by_name),
+            ('coastal brunch', by_category),
+            ('harbor harvest', by_description),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(self.url, {'q': query})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(response.context['foods']), [expected])
+                self.assertContains(response, f'value="{query}"')
+
+    def test_available_and_unavailable_filters_use_is_available(self):
+        available = self.create_food('Available dish', is_available=True)
+        unavailable = self.create_food('Unavailable dish', is_available=False)
+        self.client.force_login(self.superuser)
+
+        for value, expected in (('available', available), ('unavailable', unavailable)):
+            with self.subTest(availability=value):
+                response = self.client.get(self.url, {'availability': value})
+                self.assertEqual(list(response.context['foods']), [expected])
+                self.assertContains(response, f'<option value="{value}" selected>')
+                self.assertContains(response, expected.name)
+
+    def test_search_and_availability_filters_combine(self):
+        available = self.create_food('Soup of the day', 'Lunch', is_available=True)
+        unavailable = self.create_food('Soup special', 'Lunch', is_available=False)
+        self.create_food('Available dessert', 'Dessert', is_available=True)
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'soup', 'availability': 'unavailable'})
+
+        self.assertEqual(list(response.context['foods']), [unavailable])
+        self.assertContains(response, unavailable.name)
+        self.assertNotContains(response, available.name)
+        self.assertContains(response, 'value="soup"')
+        self.assertContains(response, '<option value="unavailable" selected>')
+
+    def test_empty_results_show_empty_state_and_preserve_filters(self):
+        self.create_food('Garden Soup', 'Soup')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'missing dish', 'availability': 'unavailable'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['foods'])
+        self.assertContains(response, 'No food items found')
+        self.assertContains(response, 'value="missing dish"')
+        self.assertContains(response, '<option value="unavailable" selected>')
+
+
 class FoodModelTests(TestCase):
     def test_food_defaults_to_available(self):
         food = Food.objects.create(name='Tea', price='80.00')
