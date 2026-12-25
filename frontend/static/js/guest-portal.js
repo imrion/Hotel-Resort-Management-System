@@ -533,7 +533,10 @@
         }),
       );
       const add = $("[data-add-food]", controls);
-      if (card.classList.contains("dish-card--unavailable")) {
+      if ($("[data-food-order-form]", foodPortal).dataset.ordersPaused === "true") {
+        add.disabled = true;
+        add.textContent = "Ordering paused";
+      } else if (card.classList.contains("dish-card--unavailable")) {
         add.disabled = true;
         add.textContent = "Sold out";
       } else
@@ -705,13 +708,15 @@
         root.append(row);
       });
       $("[data-place-order]", foodPortal).disabled =
+        $("[data-food-order-form]", foodPortal).dataset.ordersPaused === "true" ||
         !items.length || !$("[data-policy-agree]", foodPortal).checked;
     };
     $("[data-policy-agree]", foodPortal).addEventListener("change", renderCart);
     const orderForm = $("[data-food-order-form]", foodPortal);
     orderForm?.addEventListener("submit", (event) => {
       const items = [...basket.values()];
-      if (!items.length || !$("[data-policy-agree]", foodPortal).checked) {
+      if (orderForm.dataset.ordersPaused === "true" ||
+          !items.length || !$("[data-policy-agree]", foodPortal).checked) {
         event.preventDefault();
         return;
       }

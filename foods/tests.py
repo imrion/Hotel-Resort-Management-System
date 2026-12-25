@@ -68,7 +68,7 @@ class GuestFoodOrderingTests(TestCase):
 
         self.assertContains(
             response,
-            '/static/js/guest-portal.js?v=guest-order-init-20261225',
+            '/static/js/guest-portal.js?v=guest-order-checkout-20261225',
         )
 
     def test_invalid_quantity_and_unavailable_food_are_rejected(self):
@@ -125,6 +125,10 @@ class GuestFoodOrderingTests(TestCase):
         CheckoutRequest.objects.create(stay=stay)
         self.client.force_login(self.customer)
 
+        page = self.client.get(self.order_url, {'stay': stay.pk})
+        self.assertTrue(page.context['orders_paused'])
+        self.assertContains(page, 'Food orders are paused while a checkout request is active')
+
         response = self.client.post(self.order_url, {
             'stay': stay.pk, f'quantity_{self.food.pk}': '1',
         })
@@ -153,6 +157,20 @@ class AdminGuestRequestsTests(TestCase):
         FoodOrderItem.objects.create(
             order=self.order, food=self.food, quantity=2, unit_price_snapshot='375.00',
         )
+
+    def test_checkout_requests_are_listed_with_workflow_actions(self):
+        checkout = CheckoutRequest.objects.create(stay=self.stay)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(list(response.context['checkouts']), [checkout])
+        self.assertContains(response, 'GR-204')
+        self.assertContains(response, reverse(
+            'admin_checkout_review_bill',
+            args=[self.stay.booking_id, self.stay.pk, checkout.pk],
+        ))
+        self.assertContains(response, 'Balance due')
 
     def test_admin_access_is_superuser_only(self):
         anonymous = self.client.get(self.url)

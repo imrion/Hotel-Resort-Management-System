@@ -15,6 +15,8 @@ from django.views import View
 from core.permissions import SuperuserRequiredMixin
 from accounts.models import User
 from bookings.workflows import guest_checked_in_stays
+from bookings.models import CheckoutRequest
+from payments.billing import calculate_booking_folio
 
 from .forms import AdminFoodForm, AdminFoodListFilterForm
 from .models import Food, FoodOrder
@@ -59,6 +61,9 @@ class GuestFoodOrderView(EligibleGuestStayMixin, View):
         return {
             'active_stay': active_stay,
             'active_stays': active_stays,
+            'orders_paused': CheckoutRequest.objects.filter(
+                stay=active_stay, status__in=CheckoutRequest.ACTIVE_STATUSES,
+            ).exists(),
             'foods': foods,
             'categories': categories,
             **extra,
@@ -141,6 +146,14 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
     template_name = 'admin/admin-guest-requests.html'
 
     def get(self, request):
+        checkouts = list(CheckoutRequest.objects.select_related(
+            'stay__booking__customer', 'stay__booking__room',
+        ).filter(status__in=CheckoutRequest.ACTIVE_STATUSES))
+        for checkout in checkouts:
+            checkout.folio = calculate_booking_folio(checkout.stay.booking)
+        completed_checkouts = CheckoutRequest.objects.select_related(
+            'stay__booking__customer', 'stay__booking__room',
+        ).filter(status=CheckoutRequest.Status.COMPLETED)
         selected_status = request.GET.get('status', FoodOrder.Status.PENDING)
         valid_statuses = {value for value, _label in FoodOrder.Status.choices}
         if selected_status != 'ALL' and selected_status not in valid_statuses:
@@ -179,6 +192,8 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
             ]
 
         return render(request, self.template_name, {
+            'checkouts': checkouts,
+            'completed_checkouts': completed_checkouts,
             'orders': orders,
             'selected_status': selected_status,
             'status_choices': FoodOrder.Status.choices,

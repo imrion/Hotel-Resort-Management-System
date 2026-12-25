@@ -12,16 +12,58 @@
     <p class="muted">Food, service, and check-out requests submitted by guests.</p>
   </div>
 </div>
-<section class="portal-panel checkout-admin-inbox" data-checkout-inbox>
+<section class="portal-panel checkout-admin-inbox">
   <h2>Check-out requests</h2>
   <p class="muted">Review each stay's final folio, explicitly verify payment, and record room inspection before confirming check-out.</p>
-  <div class="empty-state" data-checkout-empty>
-    <h3>No check-out requests</h3>
-    <p>Guest requests will appear here with their booking and Stay references.</p>
+  <div class="portal-grid">
+    {% for checkout in checkouts %}
+    {% with booking=checkout.stay.booking stay=checkout.stay %}
+    <article class="request-card checkout-review-card">
+      <h3>Check-out · Booking #{{ booking.pk }} · Stay #{{ stay.pk }}</h3>
+      <p>{{ booking.customer.get_full_name|default:booking.customer.email }} · Room {{ booking.room.room_number }}</p>
+      <p class="muted">{{ checkout.get_status_display }} · {{ checkout.requested_at|date:"M j, Y g:i a" }}</p>
+      <p>Booking total: BDT {{ checkout.folio.gross_total|floatformat:2 }}</p>
+      <p>Net paid: BDT {{ checkout.folio.net_paid_total|floatformat:2 }}</p>
+      <p><strong>Balance due: BDT {{ checkout.folio.balance_due|floatformat:2 }}</strong></p>
+      {% if checkout.status == 'REQUESTED' %}
+      <form method="post" action="{% url 'admin_checkout_review_bill' booking.pk stay.pk checkout.pk %}">
+        {% csrf_token %}<button class="btn btn--primary" type="submit">Review Checkout Bill</button>
+      </form>
+      {% elif checkout.status == 'BILL_REVIEWED' %}
+      <form method="post" action="{% url 'admin_checkout_verify_payment' booking.pk stay.pk checkout.pk %}">
+        {% csrf_token %}<button class="btn btn--primary" type="submit">Verify Checkout Payment</button>
+      </form>
+      {% elif checkout.status == 'PAYMENT_VERIFIED' %}
+      <form class="form-actions" method="post" action="{% url 'admin_checkout_inspect_room' booking.pk stay.pk checkout.pk %}">
+        {% csrf_token %}
+        <label>Room inspection <select name="result" required><option value="PASSED">Passed</option><option value="FAILED">Failed</option></select></label>
+        <label>Inspection notes <textarea name="notes" rows="2"></textarea></label>
+        <button class="btn btn--primary" type="submit">Record Room Inspection</button>
+      </form>
+      {% elif checkout.status == 'ROOM_INSPECTED' and checkout.inspection_result == 'PASSED' %}
+      <form method="post" action="{% url 'admin_booking_check_out' booking.pk stay.pk checkout.pk %}">
+        {% csrf_token %}<button class="btn btn--danger" type="submit">Complete Check Out</button>
+      </form>
+      {% endif %}
+      <a href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}&amp;stay={{ stay.pk }}">Booking details</a>
+    </article>
+    {% endwith %}
+    {% empty %}
+    <div class="empty-state"><h3>No active check-out requests</h3><p>Guest requests will appear here.</p></div>
+    {% endfor %}
   </div>
-  <div class="portal-grid" data-checkout-pending></div>
-  <h3 class="checkout-admin-inbox__completed-title" data-checkout-completed-title hidden>Completed check-outs</h3>
-  <div class="portal-grid" data-checkout-completed></div>
+  {% if completed_checkouts %}
+  <h3>Completed check-outs</h3>
+  <div class="portal-grid">
+    {% for checkout in completed_checkouts %}
+    <article class="request-card">
+      <h3>Booking #{{ checkout.stay.booking_id }} · Stay #{{ checkout.stay_id }}</h3>
+      <p>{{ checkout.stay.booking.customer.get_full_name|default:checkout.stay.booking.customer.email }} · Room {{ checkout.stay.booking.room.room_number }}</p>
+      <p>{{ checkout.get_status_display }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
 </section>
 <div class="portal-note admin-guest-requests__backend-note">
   <strong>Food orders are connected</strong>
@@ -82,4 +124,3 @@
   {% endif %}
 </section>
 {% endblock %}
-{% block extra_js %}<script src="{% static 'js/interactions.js' %}" defer></script>{% endblock %}

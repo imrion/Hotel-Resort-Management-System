@@ -12,8 +12,8 @@
 {% if active_stays|length > 1 %}
   <section class="portal-note row" aria-label="Choose an active stay"><strong>Your active stays</strong>{% for stay in active_stays %}<a class="btn btn--ghost btn--sm" href="?stay={{ stay.pk }}">Booking #{{ stay.booking_id }} · Stay #{{ stay.pk }}{% if stay.pk == active_stay.pk %} · Current{% endif %}</a>{% endfor %}</section>
 {% endif %}
-{% if order_error %}<p class="portal-note" role="alert">{{ order_error }}</p>{% endif %}
-<form method="post" action="{% url 'guest_food_order' %}?stay={{ active_stay.pk }}" data-food-order-form>
+{% if orders_paused %}<p class="portal-note" role="alert">Food orders are paused while a checkout request is active for this Stay. Contact resort staff if you need assistance.</p>{% elif order_error %}<p class="portal-note" role="alert">{{ order_error }}</p>{% endif %}
+<form method="post" action="{% url 'guest_food_order' %}?stay={{ active_stay.pk }}" data-food-order-form data-orders-paused="{{ orders_paused|yesno:'true,false' }}">
   {% csrf_token %}<input type="hidden" name="stay" value="{{ active_stay.pk }}" />
   <div class="food-order-layout">
     <aside class="food-categories" aria-label="Food categories">
