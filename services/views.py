@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from core.permissions import SuperuserRequiredMixin
@@ -48,4 +48,31 @@ class AdminServiceCreateView(SuperuserRequiredMixin, View):
 
         service = form.save()
         messages.success(request, f'Service {service.name} was created successfully.')
+        return redirect('admin_service_list')
+
+
+class AdminServiceEditView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-service-form.html'
+
+    def get(self, request, pk):
+        service = get_object_or_404(Service, pk=pk)
+        form = AdminServiceForm(instance=service)
+        return render(request, self.template_name, {
+            'form': form,
+            'service': service,
+            'is_edit': True,
+        })
+
+    def post(self, request, pk):
+        service = get_object_or_404(Service, pk=pk)
+        form = AdminServiceForm(request.POST, request.FILES, instance=service)
+        if not form.is_valid():
+            return render(request, self.template_name, {
+                'form': form,
+                'service': service,
+                'is_edit': True,
+            }, status=400)
+
+        service = form.save()
+        messages.success(request, f'Service {service.name} was updated successfully.')
         return redirect('admin_service_list')

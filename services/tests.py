@@ -45,7 +45,7 @@ class AdminServiceListTests(TestCase):
         self.assertContains(response, f'href="{self.url}" aria-current="page">Services</a>')
         self.assertNotContains(response, 'Swimming pool access')
         self.assertContains(response, f'href="{reverse("admin_service_form")}">Add service</a>')
-        self.assertContains(response, 'disabled aria-disabled="true">Edit</button>')
+        self.assertContains(response, f'href="{reverse("admin_service_edit", args=[service.pk])}">Edit</a>')
         self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
 
     def test_anonymous_user_is_redirected_to_login(self):
@@ -233,6 +233,158 @@ class AdminServiceCreateTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Service.objects.exists())
+
+
+class AdminServiceEditTests(TestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.list_url = reverse('admin_service_list')
+        self.superuser = User.objects.create_superuser('service-edit-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('service-edit-customer@example.com', 'Customer-pass-92!')
+        self.service = Service.objects.create(
+            name='Spa session',
+            category='Wellness',
+            description='Relaxing treatment',
+            price='1800.00',
+            is_available=True,
+        )
+        self.url = reverse('admin_service_edit', args=[self.service.pk])
+
+    @staticmethod
+    def make_image(name, color):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), color).save(buffer, format='PNG')
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+    def edit_data(self, **overrides):
+        return {
+            'name': 'Updated spa session',
+            'category': 'Wellness',
+            'description': 'Updated treatment description',
+            'price': '1950.50',
+            'is_available': 'on',
+            **overrides,
+        }
+
+    def test_superuser_get_prefills_existing_fields_and_image_preview(self):
+        self.service.image = self.make_image('current.png', 'teal')
+        self.service.save()
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-service-form.html')
+        self.assertContains(response, 'Edit service')
+        self.assertContains(response, 'value="Spa session"')
+        self.assertContains(response, 'value="Wellness"')
+        self.assertContains(response, 'value="1800.00"')
+        self.assertContains(response, 'Relaxing treatment')
+        self.assertContains(response, f'src="{self.service.image.url}"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+    def test_anonymous_redirect_and_non_superuser_denial(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.service.refresh_from_db()
+        self.assertEqual(self.service.name, 'Spa session')
+
+    def test_successful_update_changes_only_selected_service_and_shows_message(self):
+        other_service = Service.objects.create(name='Laundry', price='200.00')
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.service.refresh_from_db()
+        other_service.refresh_from_db()
+        self.assertEqual(self.service.name, 'Updated spa session')
+        self.assertEqual(self.service.category, 'Wellness')
+        self.assertEqual(str(self.service.price), '1950.50')
+        self.assertEqual(other_service.name, 'Laundry')
+        self.assertContains(
+            self.client.get(self.list_url),
+            'Service Updated spa session was updated successfully.',
+        )
+
+    def test_optional_image_replacement_is_saved(self):
+        self.service.image = self.make_image('current.png', 'teal')
+        self.service.save()
+        old_image_name = self.service.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(
+            self.url,
+            {**self.edit_data(), 'image': self.make_image('replacement.png', 'gold')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.service.refresh_from_db()
+        self.assertNotEqual(self.service.image.name, old_image_name)
+        self.assertTrue((Path(self.media_dir) / self.service.image.name).is_file())
+
+    def test_existing_image_is_preserved_when_no_replacement_is_uploaded(self):
+        self.service.image = self.make_image('current.png', 'teal')
+        self.service.save()
+        old_image_name = self.service.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.service.refresh_from_db()
+        self.assertEqual(self.service.image.name, old_image_name)
+
+    def test_optional_fields_and_invalid_values_are_handled(self):
+        self.client.force_login(self.superuser)
+
+        optional_response = self.client.post(self.url, self.edit_data(category='', description=''))
+        self.assertEqual(optional_response.status_code, 302)
+        self.service.refresh_from_db()
+        self.assertEqual(self.service.category, '')
+        self.assertEqual(self.service.description, '')
+
+        invalid_response = self.client.post(self.url, self.edit_data(name='', price='-1.00'))
+        self.assertEqual(invalid_response.status_code, 400)
+        self.assertIn('name', invalid_response.context['form'].errors)
+        self.assertIn('price', invalid_response.context['form'].errors)
+        self.assertContains(invalid_response, 'value="-1.00"', status_code=400)
+        self.service.refresh_from_db()
+        self.assertEqual(self.service.name, 'Updated spa session')
+        self.assertEqual(str(self.service.price), '1950.50')
+
+    def test_post_without_csrf_token_is_rejected(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.service.refresh_from_db()
+        self.assertEqual(self.service.name, 'Spa session')
+
+    def test_list_edit_links_point_to_each_service_id(self):
+        second_service = Service.objects.create(name='Laundry', price='200.00')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.list_url)
+
+        self.assertContains(response, f'href="{reverse("admin_service_edit", args=[self.service.pk])}">Edit</a>')
+        self.assertContains(response, f'href="{reverse("admin_service_edit", args=[second_service.pk])}">Edit</a>')
+
+    def test_nonexistent_service_id_returns_404(self):
+        self.client.force_login(self.superuser)
+        missing_url = reverse('admin_service_edit', args=[999999])
+
+        self.assertEqual(self.client.get(missing_url).status_code, 404)
+        self.assertEqual(self.client.post(missing_url, self.edit_data()).status_code, 404)
 
 
 class ServiceModelTests(TestCase):
