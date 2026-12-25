@@ -79,7 +79,8 @@
   // Server-rendered food ordering must initialize without auth-preview markup.
   const hasAuthPreview = document.body.hasAttribute("data-auth-preview");
   const isGuestFoodOrderPage = Boolean($("[data-food-order-form]"));
-  if (!hasAuthPreview && !isGuestFoodOrderPage) return;
+  const isGuestServicesPage = Boolean($("[data-service-form]"));
+  if (!hasAuthPreview && !isGuestFoodOrderPage && !isGuestServicesPage) return;
   const previewState = window.RMSAuthPreview?.getState?.() || {};
   window.addEventListener("storage", (event) => {
     if (event.key !== "saltwind.auth-preview.stays.v1") return;
@@ -728,24 +729,20 @@
     renderCart();
   }
 
-  // Service requests are also a local preview, with a review step before saving.
+  // Service request selection is a UI enhancement; form submission and history use Django.
   const serviceForm = $("[data-service-form]"),
     servicePanel = $("#service-request-form");
   let selectedService = null;
   document.querySelectorAll("[data-request-service]").forEach((button) =>
     button.addEventListener("click", () => {
-      if (!canSubmitGuestRequest()) {
-        window.RMS?.toast?.("An active checked-in stay is required.", "info");
-        return;
-      }
-      const card = button.closest("[data-service]");
       selectedService = {
-        name: card.dataset.service,
-        price: Number(card.dataset.price),
-        unit: card.dataset.unit,
+        id: button.dataset.serviceId,
+        name: button.dataset.serviceName,
+        price: Number(button.dataset.servicePrice),
       };
       servicePanel.hidden = false;
-      serviceForm.elements.service.value = selectedService.name;
+      serviceForm.elements.service_id.value = selectedService.id;
+      serviceForm.elements.service_name.value = selectedService.name;
       $("[data-service-total]").textContent = money(
         selectedService.price *
           Number(serviceForm.elements.quantity.value || 1),
@@ -764,90 +761,9 @@
     $("[data-close-service]").addEventListener("click", () => {
       servicePanel.hidden = true;
       selectedService = null;
-    });
-    serviceForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (
-        !canSubmitGuestRequest() ||
-        !selectedService ||
-        !serviceForm.reportValidity()
-      )
-        return;
-      const values = new FormData(serviceForm);
-      const request = {
-        id: `SERVICE-${Date.now()}`,
-        date: new Date().toISOString(),
-        stayId: String(activeStay.stayRecord.id),
-        bookingId: String(activeStay.bookingId || activeStay.id),
-        type: "Service",
-        name: selectedService.name,
-        quantity: Number(values.get("quantity")),
-        total: selectedService.price * Number(values.get("quantity")),
-        preferredDate: values.get("date"),
-        preferredTime: values.get("time"),
-        instructions: values.get("instructions"),
-        status: "Pending",
-      };
-      if (!write("services", [request, ...servicesNow()])) {
-        window.RMS?.toast?.(
-          "This browser could not save the preview. No request was sent.",
-          "info",
-        );
-        return;
-      }
-      serviceForm.reset();
-      servicePanel.hidden = true;
-      selectedService = null;
-      renderServiceHistory();
-      window.RMS?.toast?.(
-        "Preview saved in this browser only. It was not sent to resort staff.",
-        "info",
-      );
+      serviceForm.elements.service_id.value = "";
     });
   }
-  function renderServiceHistory() {
-    const root = $("[data-service-history]");
-    if (!root) return;
-    const rows = servicesNow();
-    root.replaceChildren();
-    if (!rows.length) {
-      root.className = "empty-state";
-      root.innerHTML =
-        "<h3>No service requests recorded</h3><p>Submitted demo requests appear here for this browser session only.</p>";
-      return;
-    }
-    root.className = "portal-grid";
-    rows.forEach((x) => {
-      const card = document.createElement("article");
-      card.className = "request-card";
-      const meta = document.createElement("div");
-      meta.className = "request-card__meta";
-      const title = document.createElement("strong");
-      title.textContent = x.name;
-      const badge = document.createElement("span");
-      badge.className = `badge ${String(x.status).toUpperCase() === "COMPLETED" ? "badge--completed" : String(x.status).toUpperCase() === "REJECTED" ? "badge--rejected" : "badge--pending"}`;
-      badge.textContent = x.status || "Pending";
-      meta.append(title, badge);
-      const quantity = document.createElement("p");
-      quantity.textContent = `${x.quantity} × ${money(x.total / x.quantity)}`;
-      const date = document.createElement("p");
-      date.className = "muted";
-      date.textContent = `Requested ${dateText(x.date)} · Estimate ${money(x.total)}`;
-      card.append(meta, quantity, date);
-      if (x.preferredDate || x.preferredTime) {
-        const schedule = document.createElement("p");
-        schedule.textContent = `Preferred: ${x.preferredDate || "date flexible"}${x.preferredTime ? ` at ${x.preferredTime}` : ""}`;
-        card.append(schedule);
-      }
-      if (x.instructions) {
-        const note = document.createElement("p");
-        note.textContent = `Instructions: ${x.instructions}`;
-        card.append(note);
-      }
-      root.append(card);
-    });
-  }
-  renderServiceHistory();
 
   // Orders page shows only the local preview and clearly labels its source.
   function renderOrders() {

@@ -1,4 +1,6 @@
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
@@ -8,11 +10,99 @@ from django.urls import reverse
 from django.views import View
 from urllib.parse import urlencode
 
+from accounts.models import User
 from bookings.models import BookingService
+from bookings.workflows import guest_checked_in_stays
 from core.permissions import SuperuserRequiredMixin
 
 from .forms import AdminServiceForm, AdminServiceListFilterForm
 from .models import Service, ServiceRequest
+from .workflows import submit_service_request
+
+
+class GuestServicesView(LoginRequiredMixin, View):
+    template_name = 'guest/guest-services.html'
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def select_stay(self, stay_id=None):
+        stays = list(guest_checked_in_stays(self.request.user))
+        if not stays:
+            raise PermissionDenied
+        if stay_id is None:
+            return stays[0], stays
+        active_stay = next((stay for stay in stays if str(stay.pk) == str(stay_id)), None)
+        if active_stay is None:
+            raise PermissionDenied
+        return active_stay, stays
+
+    def get_context(self, active_stay, active_stays, **extra):
+        service_requests = list(
+            ServiceRequest.objects.filter(stay=active_stay).select_related('service'),
+        )
+        for service_request in service_requests:
+            service_request.total = service_request.unit_price_snapshot * service_request.quantity
+        return {
+            'active_stay': active_stay,
+            'active_stays': active_stays,
+            'services': Service.objects.filter(is_available=True),
+            'service_requests': service_requests,
+            **extra,
+        }
+
+    def get(self, request):
+        active_stay, active_stays = self.select_stay(request.GET.get('stay'))
+        return render(request, self.template_name, self.get_context(active_stay, active_stays))
+
+    def post(self, request):
+        active_stay, active_stays = self.select_stay(request.POST.get('stay'))
+        try:
+            service_id = self._positive_integer(request.POST.get('service_id'), 'Select an available service.')
+            quantity = self._positive_integer(request.POST.get('quantity'), 'Quantity must be a positive whole number.')
+            submit_service_request(
+                stay_id=active_stay.pk,
+                guest_user=request.user,
+                service_id=service_id,
+                quantity=quantity,
+                guest_note=request.POST.get('guest_note', '').strip(),
+            )
+        except PermissionDenied:
+            raise
+        except ValidationError as exc:
+            return render(
+                request, self.template_name,
+                self.get_context(
+                    active_stay, active_stays,
+                    request_error=exc.messages[0], selected_service_id=request.POST.get('service_id', ''),
+                ),
+                status=400,
+            )
+        except Service.DoesNotExist:
+            return render(
+                request, self.template_name,
+                self.get_context(
+                    active_stay, active_stays,
+                    request_error='That service is unavailable. Choose an available service.',
+                    selected_service_id=request.POST.get('service_id', ''),
+                ),
+                status=400,
+            )
+
+        messages.success(request, 'Your service request was sent to resort staff.')
+        return redirect(f'{reverse("guest_services")}?stay={active_stay.pk}')
+
+    @staticmethod
+    def _positive_integer(value, error_message):
+        if not isinstance(value, str) or not value.isascii() or not value.isdecimal() or len(value) > 19:
+            raise ValidationError(error_message)
+        number = int(value)
+        if not 0 < number <= 2**31 - 1:
+            raise ValidationError(error_message)
+        return number
 
 
 class AdminServiceListView(SuperuserRequiredMixin, View):
