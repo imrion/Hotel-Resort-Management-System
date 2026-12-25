@@ -1,5 +1,7 @@
 from django.urls import path
 
-app_name = 'bookings'
+from .views import AdminBookingListView
 
-urlpatterns = []
+urlpatterns = [
+    path('admin/', AdminBookingListView.as_view(), name='admin_booking_list'),
+]

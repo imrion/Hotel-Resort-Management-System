@@ -1,47 +1,48 @@
 {% extends "base/admin_base.html" %} {% load static %} {% block title %}Bookings
 | Saltwind Resort{% endblock %} {% block content %}
-<div data-admin-bookings>
+<div>
   <div class="page-head">
     <div>
       <span class="eyebrow">Saltwind administration</span>
       <h1>Bookings</h1>
     </div>
   </div>
-  <div class="toolbar">
+  {% for message in messages %}
+  <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+  {% endfor %}
+  <form class="toolbar" method="get" action="{% url 'admin_booking_list' %}">
     <input
       type="search"
-      placeholder="Search guest phone or booking reference"
-      aria-label="Search by guest phone or booking reference"
-      data-filter-table="bk-t"
-    /><select
-      aria-label="Filter by booking status"
-      data-filter-table="bk-t"
-      data-filter-col="4"
-    >
-      <option value="">All booking statuses</option>
-      <option value="pending">Pending</option>
-      <option value="confirmed">Confirmed</option>
-      <option value="rejected">Rejected</option>
-      <option value="cancelled">Cancelled</option></select
-    ><select
-      aria-label="Filter by stay status"
-      data-filter-table="bk-t"
-      data-filter-col="5"
-    >
-      <option value="">All stay statuses</option>
-      <option value="not arrived">Not Arrived</option>
-      <option value="checked in">Checked In</option>
-      <option value="checked out">Checked Out</option>
+      name="q"
+      placeholder="Search guest, room, phone or booking reference"
+      aria-label="Search guest, room, phone or booking reference"
+      value="{{ filter_form.q.value|default_if_none:'' }}"
+    />
+    <select name="status" aria-label="Filter by booking status">
+      {% for value, label in filter_form.fields.status.choices %}
+      <option value="{{ value }}"{% if filter_form.status.value == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
     </select>
-  </div>
-  <div class="table-wrap">
+    <select name="stay_status" aria-label="Filter by stay status">
+      {% for value, label in filter_form.fields.stay_status.choices %}
+      <option value="{{ value }}"{% if filter_form.stay_status.value == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_list' %}">Clear filters</a>
+  </form>
+  {% if filter_form.errors %}
+  <div class="alert alert--error" role="alert">Please enter a valid search and booking or stay status.</div>
+  {% endif %}
+  <div class="table-wrap"{% if not bookings %} hidden{% endif %}>
     <table id="bk-t">
       <thead>
         <tr>
           <th>Booking</th>
           <th>Guest</th>
           <th>Room</th>
-          <th>Dates</th>
+          <th>Check-in</th>
+          <th>Check-out</th>
           <th>Booking status</th>
           <th>Stay status</th>
           <th class="num">Total</th>
@@ -50,224 +51,53 @@
         </tr>
       </thead>
       <tbody>
-        <tr
-          data-booking-row
-          data-booking-id="1042"
-          data-stay-id="1042"
-          data-guest-phone="01700001042"
-          data-booking-status="CONFIRMED"
-          data-stay-status="NOT_ARRIVED"
-        >
-          <td>#1042</td>
-          <td>Rahim Uddin</td>
-          <td>204 · Deluxe Sea View</td>
-          <td>10 Jan – 12 Jan 2027</td>
-          <td><span class="badge badge--confirmed">Confirmed</span></td>
-          <td><span class="badge">Not Arrived</span></td>
-          <td>8,800</td>
-          <td>01700001042</td>
+        {% for booking in bookings %}
+        <tr data-booking-row data-booking-id="{{ booking.pk }}">
+          <td>#{{ booking.pk }}</td>
+          <td>{{ booking.customer.get_full_name|default:booking.customer.email }}</td>
+          <td>{{ booking.room.room_number }} · {{ booking.room.room_type }}</td>
+          <td>{{ booking.check_in|date:'d M Y' }}</td>
+          <td>{{ booking.check_out|date:'d M Y' }}</td>
+          <td>
+            {% if booking.status == 'PENDING' %}<span class="badge badge--pending">{{ booking.get_status_display }}</span>
+            {% elif booking.status == 'CONFIRMED' %}<span class="badge badge--confirmed">{{ booking.get_status_display }}</span>
+            {% elif booking.status == 'REJECTED' %}<span class="badge badge--rejected">{{ booking.get_status_display }}</span>
+            {% elif booking.status == 'CANCELLED' %}<span class="badge badge--cancelled">{{ booking.get_status_display }}</span>
+            {% else %}<span class="badge badge--completed">{{ booking.get_status_display }}</span>{% endif %}
+          </td>
+          <td>
+            {% for stay in booking.stays.all %}
+            <span class="badge{% if stay.status == 'CHECKED_IN' %} badge--confirmed{% elif stay.status == 'CHECKED_OUT' %} badge--completed{% endif %}">Stay #{{ stay.pk }} · {{ stay.get_status_display }}</span>
+            {% empty %}<span class="muted">No Stay</span>
+            {% endfor %}
+          </td>
+          <td class="num">BDT {{ booking.total_amount|floatformat:'-2' }}</td>
+          <td>{{ booking.customer.phone|default:'—' }}</td>
           <td>
             <div class="actions">
-              <a
-                class="btn btn--ghost btn--sm"
-                href="{% url 'admin_booking_detail' %}?booking=1042&amp;stay=1042"
-                >Review</a
-              ><button
-                class="btn btn--primary btn--sm"
-                data-booking-action="check-in"
-              >
-                Check In</button
-              ><button
-                class="btn btn--danger btn--sm"
-                data-booking-action="check-out"
-                hidden
-              >
-                Check Out
-              </button>
+              <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Review</button>
+              {% if booking.status == 'PENDING' %}
+              <button class="btn btn--primary btn--sm" type="button" disabled aria-disabled="true">Approve</button>
+              <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Reject</button>
+              {% endif %}
+              {% for stay in booking.stays.all %}
+                {% if booking.status == 'CONFIRMED' and stay.status == 'NOT_ARRIVED' %}
+                <button class="btn btn--primary btn--sm" type="button" disabled aria-disabled="true">Check In</button>
+                {% elif stay.status == 'CHECKED_IN' %}
+                <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Check Out</button>
+                {% endif %}
+              {% endfor %}
             </div>
           </td>
         </tr>
-        <tr
-          data-booking-row
-          data-booking-id="1051"
-          data-stay-id="1051"
-          data-guest-phone="01700001051"
-          data-booking-status="PENDING"
-          data-stay-status="NOT_ARRIVED"
-        >
-          <td>#1051</td>
-          <td>Nadia Karim</td>
-          <td>112 · Garden Double</td>
-          <td>20 Dec – 22 Dec 2026</td>
-          <td><span class="badge badge--pending">Pending</span></td>
-          <td><span class="badge">Not Arrived</span></td>
-          <td>6,900</td>
-          <td>01700001051</td>
-          <td>
-            <div class="actions">
-              <a
-                class="btn btn--ghost btn--sm"
-                href="{% url 'admin_booking_detail' %}?booking=1051&amp;stay=1051"
-                >Review</a
-              ><button
-                class="btn btn--primary btn--sm"
-                data-booking-action="approve"
-              >
-                Approve</button
-              ><button
-                class="btn btn--danger btn--sm"
-                data-booking-action="reject"
-              >
-                Reject</button
-              ><button
-                class="btn btn--primary btn--sm"
-                data-booking-action="check-in"
-                hidden
-              >
-                Check In</button
-              ><button
-                class="btn btn--danger btn--sm"
-                data-booking-action="check-out"
-                hidden
-              >
-                Check Out
-              </button>
-            </div>
-          </td>
-        </tr>
-        <tr
-          data-booking-row
-          data-booking-id="1018"
-          data-stay-id="1018"
-          data-guest-phone="01700001018"
-          data-booking-status="CONFIRMED"
-          data-stay-status="CHECKED_OUT"
-        >
-          <td>#1018</td>
-          <td>Sohel Rana</td>
-          <td>112 · Garden Double</td>
-          <td>02 Nov – 04 Nov 2026</td>
-          <td><span class="badge badge--confirmed">Confirmed</span></td>
-          <td><span class="badge badge--completed">Checked Out</span></td>
-          <td>6,900</td>
-          <td>01700001018</td>
-          <td>
-            <div class="actions">
-              <a
-                class="btn btn--ghost btn--sm"
-                href="{% url 'admin_booking_detail' %}?booking=1018&amp;stay=1018"
-                >Review</a
-              >
-            </div>
-          </td>
-        </tr>
-        <tr
-          data-booking-row
-          data-booking-id="0987"
-          data-stay-id="0987"
-          data-guest-phone="01700000987"
-          data-booking-status="REJECTED"
-          data-stay-status="NOT_ARRIVED"
-        >
-          <td>#0987</td>
-          <td>Farhana Islam</td>
-          <td>101 · Garden Single</td>
-          <td>15 Nov – 16 Nov 2026</td>
-          <td><span class="badge badge--rejected">Rejected</span></td>
-          <td><span class="badge">Not Arrived</span></td>
-          <td>2,500</td>
-          <td>01700000987</td>
-          <td>
-            <div class="actions">
-              <a
-                class="btn btn--ghost btn--sm"
-                href="{% url 'admin_booking_detail' %}?booking=0987&amp;stay=0987"
-                >Review</a
-              >
-            </div>
-          </td>
-        </tr>
-        <tr
-          data-booking-row
-          data-booking-id="0972"
-          data-stay-id="0972"
-          data-guest-phone="01700000972"
-          data-booking-status="CANCELLED"
-          data-stay-status="NOT_ARRIVED"
-        >
-          <td>#0972</td>
-          <td>Imran Hossain</td>
-          <td>114 · Garden Double</td>
-          <td>10 Oct – 12 Oct 2026</td>
-          <td><span class="badge badge--cancelled">Cancelled</span></td>
-          <td><span class="badge">Not Arrived</span></td>
-          <td>6,900</td>
-          <td>01700000972</td>
-          <td>
-            <div class="actions">
-              <a
-                class="btn btn--ghost btn--sm"
-                href="{% url 'admin_booking_detail' %}?booking=0972&amp;stay=0972"
-                >Review</a
-              >
-            </div>
-          </td>
-        </tr>
+        {% endfor %}
       </tbody>
     </table>
   </div>
-  <div class="empty-state" data-empty-for="bk-t" hidden>
+  <div class="empty-state"{% if bookings %} hidden{% endif %}>
     <h3>No bookings found</h3>
-    <p class="muted">Change the search or status filters.</p>
+    <p class="muted">Change the search or booking and stay status filters.</p>
   </div>
-  <section
-    class="card checkin-verification"
-    data-checkin-panel
-    hidden
-    aria-labelledby="checkin-title"
-  >
-    <h2 class="card__title" id="checkin-title">Verify arriving guest</h2>
-    <p class="muted" data-checkin-booking></p>
-    <form data-checkin-form novalidate>
-      <div class="form-grid">
-        <div class="field">
-          <label for="checkin-guest-name">Arriving guest name</label
-          ><input
-            id="checkin-guest-name"
-            name="guest_name"
-            autocomplete="off"
-            required
-          />
-        </div>
-        <div class="field">
-          <label for="checkin-guest-phone">Guest phone number</label
-          ><input
-            id="checkin-guest-phone"
-            name="guest_phone"
-            type="tel"
-            autocomplete="off"
-            required
-          />
-        </div>
-      </div>
-      <label class="checkin-verification__confirm"
-        ><input type="checkbox" name="identity_verified" required /> I checked
-        the arriving guest’s identity and confirm it matches the
-        reservation.</label
-      ><label class="checkin-verification__confirm"
-        ><input type="checkbox" name="booking_verified" required /> I verified
-        the booking, room, and reservation dates.</label
-      >
-      <p class="form-error" data-checkin-error role="alert" hidden></p>
-      <div class="form-actions">
-        <button class="btn btn--primary" type="submit">
-          Verify and Check In</button
-        ><button class="btn btn--ghost" type="button" data-checkin-cancel>
-          Cancel
-        </button>
-      </div>
-    </form>
-  </section>
 </div>
 {% endblock %} {% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
