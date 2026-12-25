@@ -120,6 +120,98 @@ class AdminRoomListTests(TestCase):
         self.assertContains(response, 'value="no matching room"')
 
 
+class AdminRoomCreateTests(TestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.url = reverse('admin_room_form')
+        self.list_url = reverse('admin_room_list')
+        self.superuser = User.objects.create_superuser('room-create-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('room-create-customer@example.com', 'Customer-pass-92!')
+
+    @staticmethod
+    def make_image(name='room.png'):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'teal').save(buffer, format='PNG')
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+    def valid_data(self, **overrides):
+        return {
+            'room_number': 'A-501',
+            'room_type': 'Ocean Deluxe',
+            'nightly_rate': '7250.50',
+            'capacity': '3',
+            'operational_status': Room.OperationalStatus.ACTIVE,
+            'included_meals': 'Breakfast',
+            'description': 'Ocean-facing room',
+            **overrides,
+        }
+
+    def test_superuser_get_renders_existing_add_room_template_and_csrf(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-room-form.html')
+        self.assertContains(response, 'enctype="multipart/form-data"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'rooms/room-image-preview.js')
+
+    def test_anonymous_user_redirects_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_non_superuser_receives_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+
+    def test_valid_post_creates_room_redirects_and_adds_success_message(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        room = Room.objects.get(room_number='A-501')
+        self.assertEqual(room.room_type, 'Ocean Deluxe')
+        self.assertEqual(str(room.nightly_rate), '7250.50')
+        self.assertEqual(room.capacity, 3)
+        self.assertEqual(room.operational_status, Room.OperationalStatus.ACTIVE)
+        self.assertEqual(room.included_meals, 'Breakfast')
+        self.assertContains(self.client.get(self.list_url), 'Room was created successfully.')
+
+    def test_invalid_required_numeric_and_unique_values_are_rejected(self):
+        Room.objects.create(room_number='A-501', room_type='Existing', nightly_rate=1000, capacity=1)
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data(
+            room_number='A-501', nightly_rate='-1', capacity='0',
+        ))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Room.objects.filter(room_type='Ocean Deluxe').exists())
+        self.assertContains(response, 'room_number', status_code=400)
+        self.assertContains(response, 'nightly_rate', status_code=400)
+        self.assertContains(response, 'capacity', status_code=400)
+
+    def test_uploaded_image_is_saved_and_associated_with_room(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, {**self.valid_data(), 'image': self.make_image()})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        room = Room.objects.get(room_number='A-501')
+        self.assertTrue(room.image)
+        self.assertTrue((Path(self.media_dir) / room.image.name).is_file())
+
+
 class RoomImageUploadTests(TestCase):
     def setUp(self):
         self.media_dir = self.enterContext(TemporaryDirectory())

@@ -1,14 +1,15 @@
 from django.core.paginator import EmptyPage, Paginator
+from django.contrib import messages
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.views import View
 
 from bookings.availability import confirmed_overlaps
 from core.permissions import SuperuserRequiredMixin
-from .forms import AdminRoomListFilterForm, RoomFilterForm
+from .forms import AdminRoomCreateForm, AdminRoomListFilterForm, RoomFilterForm
 from .models import Room
 
 
@@ -62,6 +63,22 @@ class AdminRoomListView(SuperuserRequiredMixin, View):
             'rooms': rooms,
             'filter_form': filter_form,
         })
+
+
+class AdminRoomCreateView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-room-form.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': AdminRoomCreateForm()})
+
+    def post(self, request):
+        form = AdminRoomCreateForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+
+        form.save()
+        messages.success(request, 'Room was created successfully.')
+        return redirect('admin_room_list')
 
 
 class RoomListView(View):

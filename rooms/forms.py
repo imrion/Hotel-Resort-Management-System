@@ -12,6 +12,31 @@ class AdminRoomListFilterForm(forms.Form):
     )
 
 
+class AdminRoomCreateForm(forms.ModelForm):
+    class Meta:
+        model = Room
+        fields = (
+            'room_number',
+            'room_type',
+            'nightly_rate',
+            'capacity',
+            'operational_status',
+            'included_meals',
+            'description',
+            'image',
+        )
+        widgets = {
+            'room_number': forms.TextInput(attrs={'id': 'room_number'}),
+            'room_type': forms.TextInput(attrs={'id': 'room_type'}),
+            'nightly_rate': forms.NumberInput(attrs={'id': 'nightly_rate', 'min': '0', 'step': '0.01'}),
+            'capacity': forms.NumberInput(attrs={'id': 'capacity', 'min': '1', 'step': '1'}),
+            'operational_status': forms.Select(attrs={'id': 'operational_status'}),
+            'included_meals': forms.TextInput(attrs={'id': 'included_meals'}),
+            'description': forms.Textarea(attrs={'id': 'description'}),
+            'image': forms.ClearableFileInput(attrs={'id': 'image', 'accept': 'image/*'}),
+        }
+
+
 class RoomFilterForm(forms.Form):
     check_in = forms.DateField(required=False, input_formats=['%Y-%m-%d'])
     check_out = forms.DateField(required=False, input_formats=['%Y-%m-%d'])
