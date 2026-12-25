@@ -11,7 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from accounts.models import User
-from bookings.models import Booking, Stay
+from bookings.models import Booking, BookingService, Stay
 from rooms.models import Room
 from .models import Service, ServiceRequest
 
@@ -46,7 +46,7 @@ class AdminServiceListTests(TestCase):
         self.assertNotContains(response, 'Swimming pool access')
         self.assertContains(response, f'href="{reverse("admin_service_form")}">Add service</a>')
         self.assertContains(response, f'href="{reverse("admin_service_edit", args=[service.pk])}">Edit</a>')
-        self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
+        self.assertContains(response, 'data-modal-open="del-modal"')
 
     def test_anonymous_user_is_redirected_to_login(self):
         response = self.client.get(self.url)
@@ -385,6 +385,143 @@ class AdminServiceEditTests(TestCase):
 
         self.assertEqual(self.client.get(missing_url).status_code, 404)
         self.assertEqual(self.client.post(missing_url, self.edit_data()).status_code, 404)
+
+
+class AdminServiceDeleteTests(TestCase):
+    def setUp(self):
+        self.list_url = reverse('admin_service_list')
+        self.delete_url = reverse('admin_service_delete')
+        self.superuser = User.objects.create_superuser('service-delete-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('service-delete-customer@example.com', 'Customer-pass-92!')
+        self.service = Service.objects.create(name='Airport pickup', price='1500.00')
+
+    def delete_data(self, **overrides):
+        return {'record_id': str(self.service.pk), **overrides}
+
+    def create_booking(self):
+        room = Room.objects.create(room_number='SD-101', nightly_rate='100.00', capacity=2)
+        return Booking.objects.create(
+            customer=self.customer,
+            room=room,
+            check_in=date(2026, 12, 20),
+            check_out=date(2026, 12, 22),
+            guest_count=1,
+            nightly_rate_snapshot='100.00',
+        )
+
+    def test_superuser_deletes_unreferenced_service_and_preserves_list_filters(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(
+            self.delete_url,
+            self.delete_data(q='airport', availability='available'),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], f'{self.list_url}?q=airport&availability=available')
+        self.assertFalse(Service.objects.filter(pk=self.service.pk).exists())
+        list_response = self.client.get(response.headers['Location'])
+        self.assertContains(list_response, 'Service Airport pickup was permanently deleted.')
+
+    def test_service_request_history_blocks_permanent_deletion(self):
+        booking = self.create_booking()
+        stay = Stay.objects.create(
+            booking=booking,
+            segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out,
+        )
+        ServiceRequest.objects.create(
+            stay=stay,
+            service=self.service,
+            quantity=1,
+            unit_price_snapshot=self.service.price,
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.delete_url, self.delete_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+        self.assertContains(
+            self.client.get(self.list_url),
+            'Service Airport pickup has request or booking history and cannot be deleted.',
+        )
+
+    def test_booking_service_history_blocks_permanent_deletion(self):
+        booking = self.create_booking()
+        BookingService.objects.create(
+            booking=booking,
+            service=self.service,
+            quantity=1,
+            unit_price_snapshot=self.service.price,
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.delete_url, self.delete_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+        self.assertContains(
+            self.client.get(self.list_url),
+            'Service Airport pickup has request or booking history and cannot be deleted.',
+        )
+
+    def test_anonymous_redirect_and_non_superuser_is_denied(self):
+        response = self.client.post(self.delete_url, self.delete_data())
+        self.assertRedirects(
+            response,
+            f'{reverse("accounts:login")}?next={self.delete_url}',
+        )
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self.delete_url, self.delete_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+
+    def test_get_request_never_deletes_service(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.delete_url, {'record_id': self.service.pk})
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+
+    def test_post_requires_csrf(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.delete_url, self.delete_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+
+    def test_confirmation_modal_targets_service_and_cancel_does_not_submit(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.list_url)
+
+        self.assertContains(
+            response,
+            f'data-modal-open="del-modal" data-record-id="{self.service.pk}"',
+        )
+        self.assertContains(response, 'data-confirm-text="Permanently delete Airport pickup?')
+        self.assertContains(response, f'action="{self.delete_url}"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'type="button" data-modal-close>Cancel</button>')
+        self.assertContains(response, 'type="submit">Confirm Delete</button>')
+        self.assertContains(response, 'id="del-modal"')
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
+
+    def test_invalid_service_id_is_not_accepted(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.delete_url, {'record_id': 'not-an-id'})
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Service.objects.filter(pk=self.service.pk).exists())
 
 
 class ServiceModelTests(TestCase):

@@ -1,12 +1,18 @@
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
+from urllib.parse import urlencode
 
+from bookings.models import BookingService
 from core.permissions import SuperuserRequiredMixin
 
 from .forms import AdminServiceForm, AdminServiceListFilterForm
-from .models import Service
+from .models import Service, ServiceRequest
 
 
 class AdminServiceListView(SuperuserRequiredMixin, View):
@@ -76,3 +82,49 @@ class AdminServiceEditView(SuperuserRequiredMixin, View):
         service = form.save()
         messages.success(request, f'Service {service.name} was updated successfully.')
         return redirect('admin_service_list')
+
+
+def _admin_service_list_redirect(request):
+    params = {}
+    query = request.POST.get('q', '').strip()
+    availability = request.POST.get('availability', '')
+    if query:
+        params['q'] = query[:100]
+    if availability in {'available', 'unavailable'}:
+        params['availability'] = availability
+    url = reverse('admin_service_list')
+    return redirect(f'{url}?{urlencode(params)}' if params else url)
+
+
+class AdminServiceDeleteView(SuperuserRequiredMixin, View):
+    def post(self, request):
+        service_id = request.POST.get('record_id', '')
+        if not service_id.isascii() or not service_id.isdecimal() or len(service_id) > 19:
+            raise Http404('Service not found')
+        service_pk = int(service_id)
+        if not 0 < service_pk <= 2**63 - 1:
+            raise Http404('Service not found')
+
+        service_name = None
+        try:
+            with transaction.atomic():
+                service = get_object_or_404(Service.objects.select_for_update(), pk=service_pk)
+                service_name = service.name
+                has_service_requests = ServiceRequest.objects.filter(service_id=service_pk).exists()
+                has_booking_selections = BookingService.objects.filter(service_id=service_pk).exists()
+                if has_service_requests or has_booking_selections:
+                    messages.error(
+                        request,
+                        f'Service {service_name} has request or booking history and cannot be deleted. '
+                        'Its historical records and price snapshots have been preserved.',
+                    )
+                else:
+                    service.delete()
+                    messages.success(request, f'Service {service_name} was permanently deleted.')
+        except ProtectedError:
+            messages.error(
+                request,
+                f'Service {service_name} has request or booking history and cannot be deleted. '
+                'Its historical records and price snapshots have been preserved.',
+            )
+        return _admin_service_list_redirect(request)

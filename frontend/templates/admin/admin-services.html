@@ -49,7 +49,7 @@
         <td>
           <div class="actions">
             <a class="btn btn--ghost btn--sm" href="{% url 'admin_service_edit' service.pk %}">Edit</a>
-            <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Delete</button>
+            <button class="btn btn--danger btn--sm" type="button" data-modal-open="del-modal" data-record-id="{{ service.pk }}" data-confirm-text="Permanently delete {{ service.name }}? This cannot be undone. Services with request or booking history cannot be deleted.">Delete</button>
           </div>
         </td>
       </tr>
@@ -60,6 +60,22 @@
 <div class="empty-state"{% if services %} hidden{% endif %}>
   <h3>No services found</h3>
   <p class="muted">Change the search or availability filter to see services.</p>
+</div>
+<div class="modal" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-modal-title" hidden>
+  <div class="modal__box">
+    <h2 id="del-modal-title">Delete service?</h2>
+    <p data-modal-text>This service will be permanently deleted if it has no request or booking history. Services with history cannot be deleted.</p>
+    <form method="post" action="{% url 'admin_service_delete' %}">
+      {% csrf_token %}
+      <input type="hidden" name="record_id" value="" />
+      <input type="hidden" name="q" value="{{ filter_form.q.value|default_if_none:'' }}" />
+      <input type="hidden" name="availability" value="{{ filter_form.availability.value|default_if_none:'' }}" />
+      <div class="modal__actions">
+        <button class="btn btn--ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn btn--danger" type="submit">Confirm Delete</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %} {% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
