@@ -55,7 +55,7 @@
         <td>
           <div class="actions">
             <a class="btn btn--ghost btn--sm" href="{% url 'admin_food_edit' food.pk %}">Edit</a>
-            <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Delete</button>
+            <button class="btn btn--danger btn--sm" type="button" data-modal-open="del-modal" data-record-id="{{ food.pk }}" data-confirm-text="Permanently delete {{ food.name }}? This cannot be undone.">Delete</button>
           </div>
         </td>
       </tr>
@@ -66,6 +66,22 @@
 <div class="empty-state"{% if foods %} hidden{% endif %}>
   <h3>No food items found</h3>
   <p class="muted">Change the search or availability filter to see food items.</p>
+</div>
+<div class="modal" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-modal-title" hidden>
+  <div class="modal__box">
+    <h2 id="del-modal-title">Delete food item?</h2>
+    <p data-modal-text>This food item will be permanently deleted if it has no order history. Food items with order history cannot be deleted.</p>
+    <form method="post" action="{% url 'admin_food_delete' %}">
+      {% csrf_token %}
+      <input type="hidden" name="record_id" value="" />
+      <input type="hidden" name="q" value="{{ filter_form.q.value|default_if_none:'' }}" />
+      <input type="hidden" name="availability" value="{{ filter_form.availability.value|default_if_none:'' }}" />
+      <div class="modal__actions">
+        <button class="btn btn--ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn btn--danger" type="submit">Confirm Delete</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}
 {% block extra_js %}

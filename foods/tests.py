@@ -47,7 +47,7 @@ class AdminFoodListTests(TestCase):
         self.assertContains(response, f'href="{self.url}" aria-current="page">Food menu</a>')
         self.assertContains(response, 'Add food item')
         self.assertContains(response, f'href="{reverse("admin_food_edit", args=[food.pk])}">Edit</a>')
-        self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
+        self.assertContains(response, 'data-modal-open="del-modal"')
         self.assertNotContains(response, 'Hilsa Curry Set')
 
     def test_anonymous_user_is_redirected_to_login(self):
@@ -350,6 +350,122 @@ class AdminFoodEditTests(TestCase):
 
         self.assertEqual(self.client.get(missing_url).status_code, 404)
         self.assertEqual(self.client.post(missing_url, self.edit_data()).status_code, 404)
+
+
+class AdminFoodDeleteTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_food_delete')
+        self.list_url = reverse('admin_food_list')
+        self.superuser = User.objects.create_superuser('food-delete-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('food-delete-customer@example.com', 'Customer-pass-92!')
+        self.food = Food.objects.create(name='Coconut Pudding', category='Dessert', price='220.00')
+
+    def order_item_for(self, food):
+        guest = User.objects.create_user('food-delete-guest@example.com', 'Guest-pass-92!')
+        room = Room.objects.create(room_number='FD-101', nightly_rate='100.00', capacity=2)
+        booking = Booking.objects.create(
+            customer=guest,
+            room=room,
+            check_in=date(2026, 12, 20),
+            check_out=date(2026, 12, 22),
+            guest_count=1,
+            nightly_rate_snapshot='100.00',
+        )
+        stay = Stay.objects.create(
+            booking=booking,
+            segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out,
+        )
+        order = FoodOrder.objects.create(stay=stay)
+        return FoodOrderItem.objects.create(
+            order=order,
+            food=food,
+            quantity=2,
+            unit_price_snapshot='199.50',
+        )
+
+    def test_superuser_can_permanently_delete_food_without_order_history(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, {'record_id': self.food.pk})
+
+        self.assertRedirects(response, self.list_url, fetch_redirect_response=False)
+        self.assertFalse(Food.objects.filter(pk=self.food.pk).exists())
+        self.assertContains(self.client.get(self.list_url), 'Food item Coconut Pudding was permanently deleted.')
+
+    def test_order_history_blocks_deletion_and_preserves_item_and_snapshot(self):
+        order_item = self.order_item_for(self.food)
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, {
+            'record_id': self.food.pk,
+            'q': 'Coconut',
+            'availability': 'available',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], f'{self.list_url}?q=Coconut&availability=available')
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
+        order_item.refresh_from_db()
+        self.assertEqual(order_item.food_id, self.food.pk)
+        self.assertEqual(str(order_item.unit_price_snapshot), '199.50')
+        self.assertTrue(self.food.is_available)
+        self.assertContains(
+            self.client.get(response.headers['Location']),
+            'has order history and cannot be deleted',
+        )
+
+    def test_get_never_deletes_food(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'record_id': self.food.pk})
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
+
+    def test_anonymous_and_non_superuser_cannot_delete(self):
+        response = self.client.post(self.url, {'record_id': self.food.pk})
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self.url, {'record_id': self.food.pk})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
+
+    def test_invalid_and_missing_ids_are_handled_as_not_found(self):
+        self.client.force_login(self.superuser)
+
+        for food_id in ('not-an-id', '0', '999999', '9' * 5000):
+            with self.subTest(food_id=food_id):
+                response = self.client.post(self.url, {'record_id': food_id})
+                self.assertEqual(response.status_code, 404)
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
+
+    def test_confirmation_modal_uses_csrf_protected_post_and_loaded_interactions(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.list_url)
+
+        self.assertContains(response, f'action="{self.url}"')
+        self.assertContains(response, 'id="del-modal"')
+        self.assertContains(response, 'data-modal-open="del-modal"')
+        self.assertContains(response, 'data-modal-close')
+        self.assertContains(response, 'Confirm Delete')
+        self.assertContains(response, 'Cancel')
+        self.assertContains(response, 'method="post"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, '/static/js/interactions.js')
+        self.assertNotContains(response, 'Deactivate')
+
+    def test_delete_post_without_csrf_token_is_rejected(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.url, {'record_id': self.food.pk})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Food.objects.filter(pk=self.food.pk).exists())
 
 
 class FoodModelTests(TestCase):
