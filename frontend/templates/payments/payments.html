@@ -1,53 +1,68 @@
-{% extends "base/guest_base.html" %} {% load static %} {% block title %}Payments
-| Saltwind Resort{% endblock %} {% block page_css %}<link
-  rel="stylesheet"
-  href="{% static 'css/payments.css' %}"
-/>{% endblock %} {% block portal_title %}Payments{% endblock %} {% block content
-%}
+{% extends "base/guest_base.html" %}
+{% load static %}
+{% block title %}Payments | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/payments.css' %}"/>{% endblock %}
+{% block portal_title %}Payments{% endblock %}
+{% block content %}
 <div class="page-head">
-  <div>
-    <span class="eyebrow">Your transactions</span>
-    <h1>Payments</h1>
-    <p class="muted">Payment history and status for your bookings and stays.</p>
-  </div>
+  <div><span class="eyebrow">Your transactions</span><h1>Payments</h1>
+  <p class="muted">Payment history and billing summaries for your bookings.</p></div>
 </div>
-<div class="payment-preview-note" role="note">
-  Preview records only. No payment has been processed by this page.
-</div>
-<section class="grid grid--3 payment-summary" aria-label="Payment summary">
+<section class="portal-panel payment-history">
+  <h2>Booking totals</h2>
+  {% for booking in bookings %}
   <article class="card payment-stat">
-    <span>Total Paid</span><strong data-payment-total-paid>BDT 0</strong>
+    <h3>Booking #{{ booking.pk }}</h3>
+    <dl class="summary">
+      <dt>Booking Total</dt><dd>BDT {{ booking.folio.gross_total|floatformat:2 }}</dd>
+      <dt>Paid Amount</dt><dd>BDT {{ booking.folio.verified_payments|floatformat:2 }}</dd>
+      <dt>Refunds</dt><dd>BDT {{ booking.folio.verified_refunds|floatformat:2 }}</dd>
+      <dt>Balance Due</dt><dd>BDT {{ booking.folio.balance_due|floatformat:2 }}</dd>
+    </dl>
   </article>
-  <article class="card payment-stat">
-    <span>Outstanding Balance</span
-    ><strong data-payment-outstanding>BDT 0</strong>
-  </article>
-  <article class="card payment-stat">
-    <span>Total Transactions</span><strong data-payment-count>0</strong>
-  </article>
+  {% empty %}<p class="muted">No bookings yet.</p>{% endfor %}
 </section>
-<section class="portal-panel payment-make" data-payable-section>
-  <h2>Make a Payment</h2>
-  <p class="muted">
-    Pay an outstanding booking advance or Stay bill through the sandbox preview.
-  </p>
-  <div class="payment-payables" data-payable-items></div>
-  <div class="empty-state" data-payables-empty hidden>
-    <h3>No eligible outstanding payments</h3>
-    <p>There are no booking advances or Stay bills due for your account.</p>
-  </div>
+{% if active_stay %}
+<section class="portal-panel payment-history">
+  <h2>Final Stay Bill summary</h2>
+  {% if stays|length > 1 %}
+  <form method="get">
+    <label for="payment-stay">Select Stay</label>
+    <select name="stay" id="payment-stay">
+      {% for stay in stays %}<option value="{{ stay.pk }}"{% if stay.pk == active_stay.pk %} selected{% endif %}>Stay #{{ stay.pk }} · Room {{ stay.booking.room.room_number }}</option>{% endfor %}
+    </select>
+    <button class="btn btn--ghost" type="submit">View</button>
+  </form>
+  {% endif %}
+  <p>Stay #{{ active_stay.pk }} · Room {{ active_stay.booking.room.room_number }}</p>
+  <p class="muted">{{ active_stay.segment_start_date }} – {{ active_stay.segment_end_date }}</p>
+  <p class="muted">Booking #{{ active_stay.booking_id }} totals include all stays on this booking.</p>
+  <dl class="summary">
+    <dt>Booking Total</dt><dd>BDT {{ stay_booking_folio.gross_total|floatformat:2 }}</dd>
+    <dt>Net Paid</dt><dd>BDT {{ stay_booking_folio.net_paid_total|floatformat:2 }}</dd>
+    <dt>Balance Due</dt><dd>BDT {{ stay_booking_folio.balance_due|floatformat:2 }}</dd>
+  </dl>
 </section>
+{% endif %}
 <section class="portal-panel payment-history">
   <h2>Payment history</h2>
-  <div class="payment-records" data-payment-records></div>
-  <div class="empty-state" data-payment-empty hidden>
-    <h3>No payment records yet</h3>
-    <p>Booking and stay payment records will appear here.</p>
-    <a class="btn btn--ghost" href="{% url 'my_bookings' %}"
-      >View my bookings</a
-    >
+  <div class="payment-records">
+  {% for entry in transactions %}
+    <article class="payment-record">
+      <div class="payment-record__details">
+        <h3>Transaction #{{ entry.pk }}</h3>
+        <dl class="summary">
+          <dt>Booking</dt><dd>#{{ entry.booking_id }}</dd>
+          {% if entry.stay_id %}<dt>Stay</dt><dd>#{{ entry.stay_id }}</dd>{% endif %}
+          <dt>Type</dt><dd>{{ entry.get_transaction_type_display }}</dd>
+          <dt>Amount</dt><dd>BDT {{ entry.amount|floatformat:2 }}</dd>
+          <dt>Method</dt><dd>{{ entry.get_method_display }}</dd>
+          <dt>Date</dt><dd>{{ entry.submitted_at|date:"d M Y, H:i" }}</dd>
+          <dt>Status</dt><dd>{{ entry.get_status_display }}</dd>
+        </dl>
+      </div>
+    </article>
+  {% empty %}<p class="muted">No payment records yet.</p>{% endfor %}
   </div>
 </section>
-{% endblock %} {% block guest_extra_js %}
-<script src="{% static 'js/payments-preview.js' %}" defer></script>
 {% endblock %}
