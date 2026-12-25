@@ -75,7 +75,7 @@
           <td>{{ booking.customer.phone|default:'—' }}</td>
           <td>
             <div class="actions">
-              <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Review</button>
+              <a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}">Review</a>
               {% if booking.status == 'PENDING' %}
               <button class="btn btn--primary btn--sm" type="button" disabled aria-disabled="true">Approve</button>
               <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Reject</button>
