@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 from accounts.models import User
 from core.permissions import SuperuserRequiredMixin
-from foods.models import FoodOrder
+from foods.models import FoodOrder, FoodOrderItem
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
 from rooms.models import Room
@@ -39,6 +39,59 @@ from .workflows import (
     guest_checked_in_stays,
     create_checkout_request,
 )
+
+
+class GuestBillView(LoginRequiredMixin, View):
+    template_name = 'guest/bill.html'
+    login_url = 'accounts:login'
+
+    def get(self, request):
+        if request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        stays = list(guest_checked_in_stays(request.user))
+        if not stays:
+            return redirect('my_bookings')
+        requested_stay = request.GET.get('stay')
+        stay = next((item for item in stays if str(item.pk) == requested_stay), None)
+        if requested_stay and stay is None:
+            raise Http404('Eligible Stay not found')
+        stay = stay or stays[0]
+        booking = stay.booking
+        folio = calculate_booking_folio(booking)
+        lines = [{
+            'name': f'Room {booking.room.room_number} · nightly rate',
+            'quantity': booking.reserved_nights,
+            'unit_price': booking.nightly_rate_snapshot, 'amount': folio['room_charge'],
+        }]
+        selections = [
+            (item.food.name + ' · booking food', item)
+            for item in booking.food_selections.select_related('food')
+        ]
+        selections.extend(
+            (item.service.name + ' · booking service', item)
+            for item in booking.service_selections.select_related('service')
+        )
+        selections.extend(
+            (f'{item.food.name} · delivered · Stay #{item.order.stay_id}', item)
+            for item in FoodOrderItem.objects.filter(
+                order__stay__booking=booking, order__status=FoodOrder.Status.DELIVERED,
+            ).select_related('food', 'order')
+        )
+        selections.extend(
+            (f'{item.service.name} · completed · Stay #{item.stay_id}', item)
+            for item in ServiceRequest.objects.filter(
+                stay__booking=booking, status=ServiceRequest.Status.COMPLETED,
+            ).select_related('service')
+        )
+        lines.extend({
+            'name': name, 'quantity': item.quantity, 'unit_price': item.unit_price_snapshot,
+            'amount': item.unit_price_snapshot * item.quantity,
+        } for name, item in selections)
+        return render(request, self.template_name, {
+            'active_stay': stay, 'active_stays': stays, 'booking': booking, 'folio': folio,
+            'charge_lines': lines,
+            'transactions': booking.payment_transactions.all(),
+        })
 
 
 class GuestDashboardView(LoginRequiredMixin, View):

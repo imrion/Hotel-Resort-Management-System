@@ -14,9 +14,11 @@ from .views import (
     AdminCheckoutVerifyPaymentView,
     GuestDashboardView,
     GuestCheckoutRequestView,
+    GuestBillView,
 )
 
 urlpatterns = [
+    path('guest/bill/', GuestBillView.as_view(), name='bill_detail'),
     path('guest/dashboard/', GuestDashboardView.as_view(), name='guest_dashboard'),
     path(
         'guest/<int:stay_id>/checkout-request/',
