@@ -1,18 +1,18 @@
 {% extends "base/admin_base.html" %}
 {% load static %}
-{% block title %}Add food item | Saltwind Resort{% endblock %}
+{% block title %}{% if is_edit %}Edit food item{% else %}Add food item{% endif %} | Saltwind Resort{% endblock %}
 {% block content %}
 <nav aria-label="Breadcrumb">
   <ol class="breadcrumb">
     <li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
     <li><a href="{% url 'admin_food_list' %}">Food menu</a></li>
-    <li aria-current="page">Add food item</li>
+    <li aria-current="page">{% if is_edit %}Edit food item{% else %}Add food item{% endif %}</li>
   </ol>
 </nav>
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
-    <h1>Add food item</h1>
+    <h1>{% if is_edit %}Edit food item{% else %}Add food item{% endif %}</h1>
   </div>
 </div>
 <form class="card" method="post" enctype="multipart/form-data" data-validate>
@@ -38,8 +38,16 @@
     </div>
     <div class="field">
       <label for="image">Image</label>
+      {% if is_edit %}
+      {% if food.image %}
+      <p class="field__hint">Current image</p>
+      <img src="{{ food.image.url }}" alt="Current image for {{ food.name }}" style="display:block; max-width:240px; max-height:160px; margin-bottom:12px;" />
+      {% else %}
+      <p class="field__hint">No image currently uploaded.</p>
+      {% endif %}
+      {% endif %}
       {{ form.image }}
-      <p class="field__hint">Optional. Choose an image for this food item.</p>
+      <p class="field__hint">{% if is_edit %}Optional. Choose a new image to replace the current one.{% else %}Optional. Choose an image for this food item.{% endif %}</p>
       <p class="field__error" data-error-for="image" role="alert">{{ form.image.errors|first }}</p>
     </div>
     <div class="field full">
@@ -55,7 +63,7 @@
     </div>
   </div>
   <div class="form-actions">
-    <button class="btn btn--primary" type="submit">Add food item</button>
+    <button class="btn btn--primary" type="submit">{% if is_edit %}Save changes{% else %}Add food item{% endif %}</button>
     <a class="btn btn--ghost" href="{% url 'admin_food_list' %}">Cancel</a>
   </div>
 </form>

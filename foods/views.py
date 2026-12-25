@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from core.permissions import SuperuserRequiredMixin
@@ -47,6 +47,29 @@ class AdminFoodCreateView(SuperuserRequiredMixin, View):
 
         form.save()
         messages.success(request, 'Food item was created successfully.')
+        return redirect('admin_food_list')
+
+
+class AdminFoodEditView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-food-form.html'
+
+    def get(self, request, pk):
+        food = get_object_or_404(Food, pk=pk)
+        form = AdminFoodForm(instance=food)
+        return render(request, self.template_name, {'form': form, 'food': food, 'is_edit': True})
+
+    def post(self, request, pk):
+        food = get_object_or_404(Food, pk=pk)
+        form = AdminFoodForm(request.POST, request.FILES, instance=food)
+        if not form.is_valid():
+            return render(request, self.template_name, {
+                'form': form,
+                'food': food,
+                'is_edit': True,
+            }, status=400)
+
+        form.save()
+        messages.success(request, f'Food item {food.name} was updated successfully.')
         return redirect('admin_food_list')
 
 

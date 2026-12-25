@@ -46,7 +46,7 @@ class AdminFoodListTests(TestCase):
         self.assertContains(response, 'Available')
         self.assertContains(response, f'href="{self.url}" aria-current="page">Food menu</a>')
         self.assertContains(response, 'Add food item')
-        self.assertContains(response, 'disabled aria-disabled="true">Edit</button>')
+        self.assertContains(response, f'href="{reverse("admin_food_edit", args=[food.pk])}">Edit</a>')
         self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
         self.assertNotContains(response, 'Hilsa Curry Set')
 
@@ -227,6 +227,129 @@ class AdminFoodCreateTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Food.objects.exists())
+
+
+class AdminFoodEditTests(TestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.superuser = User.objects.create_superuser('food-edit-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('food-edit-customer@example.com', 'Customer-pass-92!')
+        self.food = Food.objects.create(
+            name='Garden Noodles',
+            category='Lunch',
+            description='Handmade noodles and greens',
+            price='450.00',
+            is_available=True,
+        )
+        self.url = reverse('admin_food_edit', args=[self.food.pk])
+        self.list_url = reverse('admin_food_list')
+
+    @staticmethod
+    def make_image(name, color):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), color).save(buffer, format='PNG')
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+    def edit_data(self, **overrides):
+        return {
+            'name': 'Updated Garden Noodles',
+            'category': 'Dinner',
+            'description': 'Updated seasonal noodles',
+            'price': '525.75',
+            'is_available': 'on',
+            **overrides,
+        }
+
+    def test_superuser_get_prefills_selected_food_values_and_current_image(self):
+        self.food.image = self.make_image('current.png', 'green')
+        self.food.save()
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-food-form.html')
+        self.assertContains(response, 'Edit food item')
+        self.assertContains(response, 'value="Garden Noodles"')
+        self.assertContains(response, 'value="Lunch"')
+        self.assertContains(response, 'value="450.00"')
+        self.assertContains(response, self.food.image.url)
+
+    def test_anonymous_redirect_and_non_superuser_403(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.name, 'Garden Noodles')
+
+    def test_successful_update_changes_only_selected_food_and_shows_message(self):
+        other_food = Food.objects.create(name='Rice Pudding', price='180.00')
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.food.refresh_from_db()
+        other_food.refresh_from_db()
+        self.assertEqual(self.food.name, 'Updated Garden Noodles')
+        self.assertEqual(self.food.category, 'Dinner')
+        self.assertEqual(str(self.food.price), '525.75')
+        self.assertEqual(other_food.name, 'Rice Pudding')
+        self.assertContains(self.client.get(self.list_url), 'Food item Updated Garden Noodles was updated successfully.')
+
+    def test_replacement_image_is_saved(self):
+        self.food.image = self.make_image('current.png', 'green')
+        self.food.save()
+        old_image_name = self.food.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(
+            self.url,
+            {**self.edit_data(), 'image': self.make_image('replacement.png', 'blue')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.food.refresh_from_db()
+        self.assertNotEqual(self.food.image.name, old_image_name)
+        self.assertTrue((Path(self.media_dir) / self.food.image.name).is_file())
+
+    def test_no_new_image_preserves_existing_image(self):
+        self.food.image = self.make_image('current.png', 'green')
+        self.food.save()
+        image_name = self.food.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.image.name, image_name)
+
+    def test_invalid_update_preserves_submitted_values_and_database_record(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data(name='Invalid revised name', price='-1'))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, 'name="name"', status_code=400)
+        self.assertContains(response, 'name="price"', status_code=400)
+        self.assertContains(response, 'value="Invalid revised name"', status_code=400)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.name, 'Garden Noodles')
+        self.assertEqual(str(self.food.price), '450.00')
+
+    def test_nonexistent_food_id_returns_404(self):
+        self.client.force_login(self.superuser)
+        missing_url = reverse('admin_food_edit', args=[999999])
+
+        self.assertEqual(self.client.get(missing_url).status_code, 404)
+        self.assertEqual(self.client.post(missing_url, self.edit_data()).status_code, 404)
 
 
 class FoodModelTests(TestCase):
