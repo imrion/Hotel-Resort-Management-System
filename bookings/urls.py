@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     BookingCreateView,
+    CustomerBookingListView,
     AdminBookingCheckInView,
     AdminBookingCheckOutView,
     AdminBookingConfirmView,
@@ -11,10 +12,13 @@ from .views import (
     AdminCheckoutInspectRoomView,
     AdminCheckoutReviewBillView,
     AdminCheckoutVerifyPaymentView,
+    GuestDashboardView,
 )
 
 urlpatterns = [
+    path('guest/dashboard/', GuestDashboardView.as_view(), name='guest_dashboard'),
     path('request/', BookingCreateView.as_view(), name='booking_create'),
+    path('my/', CustomerBookingListView.as_view(), name='my_bookings'),
     path('admin/<int:booking_id>/confirm/', AdminBookingConfirmView.as_view(), name='admin_booking_confirm'),
     path('admin/<int:booking_id>/reject/', AdminBookingRejectView.as_view(), name='admin_booking_reject'),
     path('admin/<int:booking_id>/check-in/', AdminBookingCheckInView.as_view(), name='admin_booking_check_in'),

@@ -1,127 +1,29 @@
 {% load static %}
 <aside class="sidebar guest-sidebar" data-sidebar aria-label="Guest navigation">
-  <a class="brand guest-brand" href="{% url 'guest_dashboard' %}"
-    ><img
-      src="{% static 'img/logo.svg' %}"
-      alt=""
-      width="38"
-      height="38"
-    /><span><strong>Saltwind</strong><small>RESORT · GUEST</small></span></a
-  >
+  <a class="brand guest-brand" href="{% url 'guest_dashboard' %}">
+    <img src="{% static 'img/logo.svg' %}" alt="" width="38" height="38" />
+    <span><strong>Saltwind</strong><small>RESORT · GUEST</small></span>
+  </a>
   <div class="guest-profile">
-    <span class="guest-avatar" aria-hidden="true"
-      >{{ user.get_full_name|default:user.username|first|upper }}</span
-    ><span class="guest-profile__welcome">Welcome back,</span
-    ><strong>{{ user.get_full_name|default:user.username }}</strong>
+    <span class="guest-avatar" aria-hidden="true">{{ user.email|first|upper }}</span>
+    <span class="guest-profile__welcome">Welcome back,</span>
+    <strong>{{ user.get_full_name|default:user.email }}</strong>
   </div>
   <h2>Your stay</h2>
-  <a
-    href="{% url 'guest_dashboard' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="guest_dashboard"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a
-  >
-  <a
-    href="{% url 'my_bookings' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="my_bookings"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">▣</span>My Bookings</a
-  >
-  <a
-    href="{% url 'guest_food_order' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="guest_food_order"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">♨</span>Order Food<span
-      class="nav-new"
-      >Menu</span
-    ></a
-  >
-  <a
-    href="{% url 'guest_services' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="guest_services"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">♧</span>Get Services</a
-  >
-  <a
-    href="{% url 'guest_orders' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="guest_orders"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">☷</span>My Orders</a
-  >
-  <a
-    href="{% url 'payment_history' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="payment_history"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">＄</span>Payments</a
-  >
-  <a
-    href="{% url 'bill_detail' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="bill_detail"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">▤</span>My Bill</a
-  >
-  <a
-    href="{% url 'guest_profile' %}"
-    {%
-    if
-    request.resolver_match.url_name=""
-    ="guest_profile"
-    %}aria-current="page"
-    {%
-    endif
-    %}
-    ><span class="nav-icon" aria-hidden="true">◉</span>My Profile</a
-  >
+  <a href="{% url 'guest_dashboard' %}"{% if request.resolver_match.url_name == 'guest_dashboard' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a>
+  <a href="{% url 'my_bookings' %}"{% if request.resolver_match.url_name == 'my_bookings' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▣</span>My Bookings</a>
+  {% url 'guest_food_order' as guest_food_order_url %}{% if guest_food_order_url %}<a href="{{ guest_food_order_url }}"><span class="nav-icon" aria-hidden="true">♨</span>Order Food<span class="nav-new">Menu</span></a>{% endif %}
+  {% url 'guest_services' as guest_services_url %}{% if guest_services_url %}<a href="{{ guest_services_url }}"><span class="nav-icon" aria-hidden="true">♧</span>Get Services</a>{% endif %}
+  {% url 'guest_orders' as guest_orders_url %}{% if guest_orders_url %}<a href="{{ guest_orders_url }}"><span class="nav-icon" aria-hidden="true">☷</span>My Orders</a>{% endif %}
+  {% url 'payment_history' as payment_history_url %}{% if payment_history_url %}<a href="{{ payment_history_url }}"><span class="nav-icon" aria-hidden="true">＄</span>Payments</a>{% endif %}
+  {% url 'bill_detail' as bill_detail_url %}{% if bill_detail_url %}<a href="{{ bill_detail_url }}"><span class="nav-icon" aria-hidden="true">▤</span>My Bill</a>{% endif %}
+  {% url 'guest_profile' as guest_profile_url %}{% if guest_profile_url %}<a href="{{ guest_profile_url }}"><span class="nav-icon" aria-hidden="true">◉</span>My Profile</a>{% endif %}
+  {% url 'accounts:logout' as logout_url %}{% if logout_url %}
   <div class="guest-sidebar__logout">
-    <form method="post" action="{% url 'logout' %}">
-      {% csrf_token %}<button class="guest-logout" type="submit">
-        <span class="nav-icon" aria-hidden="true">↪</span>Log out
-      </button>
+    <form method="post" action="{{ logout_url }}">
+      {% csrf_token %}<button class="guest-logout" type="submit"><span class="nav-icon" aria-hidden="true">↪</span>Log out</button>
     </form>
   </div>
-  <div class="guest-sidebar__photo" aria-hidden="true">
-    <span>Your coastal escape</span>
-  </div>
+  {% endif %}
+  <div class="guest-sidebar__photo" aria-hidden="true"><span>Your coastal escape</span></div>
 </aside>
