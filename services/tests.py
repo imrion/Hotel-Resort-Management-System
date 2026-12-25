@@ -1,7 +1,14 @@
 from django.test import Client, TestCase
+from django.test import override_settings
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from datetime import date
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
 from accounts.models import User
 from bookings.models import Booking, Stay
@@ -141,7 +148,8 @@ class AdminServiceCreateTests(TestCase):
         self.assertContains(response, 'name="description"')
         self.assertContains(response, 'name="price"')
         self.assertContains(response, 'name="is_available"')
-        self.assertNotContains(response, 'name="image"')
+        self.assertContains(response, 'name="image"')
+        self.assertContains(response, 'enctype="multipart/form-data"')
         self.assertNotContains(response, 'name="unit"')
 
     def test_anonymous_user_is_redirected_and_non_superuser_is_denied(self):
@@ -177,6 +185,21 @@ class AdminServiceCreateTests(TestCase):
         service = Service.objects.get(name='Airport pickup')
         self.assertEqual(service.category, '')
         self.assertEqual(service.description, '')
+        self.assertFalse(service.image)
+
+    def test_optional_image_upload_is_saved_under_services_media_folder(self):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), 'teal').save(buffer, format='PNG')
+        upload = SimpleUploadedFile('spa.png', buffer.getvalue(), content_type='image/png')
+        self.client.force_login(self.superuser)
+
+        with TemporaryDirectory() as media_dir, override_settings(MEDIA_ROOT=media_dir):
+            response = self.client.post(self.url, {**self.valid_data(), 'image': upload})
+
+            self.assertEqual(response.status_code, 302)
+            service = Service.objects.get(name='Airport pickup')
+            self.assertTrue(service.image.name.startswith('services/'))
+            self.assertTrue((Path(media_dir) / service.image.name).is_file())
 
     def test_invalid_name_and_negative_price_preserve_submitted_values(self):
         self.client.force_login(self.superuser)

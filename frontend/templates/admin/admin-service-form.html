@@ -13,7 +13,7 @@
     <h1>Add service</h1>
   </div>
 </div>
-<form class="card" method="post" data-validate>
+<form class="card" method="post" enctype="multipart/form-data" data-validate>
   {% csrf_token %}
   {% if form.non_field_errors %}
   <div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>
@@ -33,6 +33,12 @@
       <label for="price">Price (BDT)</label>
       {{ form.price }}
       <p class="field__error" data-error-for="price" role="alert">{{ form.price.errors|first }}</p>
+    </div>
+    <div class="field">
+      <label for="image">Image</label>
+      {{ form.image }}
+      <p class="field__hint">Optional. Choose an image for this service.</p>
+      <p class="field__error" data-error-for="image" role="alert">{{ form.image.errors|first }}</p>
     </div>
     <div class="field full">
       <label for="description">Description</label>

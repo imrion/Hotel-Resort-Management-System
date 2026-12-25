@@ -1,7 +1,6 @@
 from django.contrib import messages
 from django.db.models import Q
-from django.shortcuts import render
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.views import View
 
 from core.permissions import SuperuserRequiredMixin
@@ -43,7 +42,7 @@ class AdminServiceCreateView(SuperuserRequiredMixin, View):
         return render(request, self.template_name, {'form': AdminServiceForm()})
 
     def post(self, request):
-        form = AdminServiceForm(request.POST)
+        form = AdminServiceForm(request.POST, request.FILES)
         if not form.is_valid():
             return render(request, self.template_name, {'form': form}, status=400)
 

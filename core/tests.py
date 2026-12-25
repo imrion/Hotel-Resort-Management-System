@@ -1,5 +1,11 @@
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 from accounts.models import User
 from rooms.models import Room
@@ -79,6 +85,30 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'BDT 1800.00')
         self.assertNotContains(response, 'Unavailable shuttle')
         self.assertEqual(list(response.context['services']), list(Service.objects.filter(is_available=True)))
+
+    def test_homepage_service_carousel_renders_uploaded_images_and_keeps_fallback(self):
+        image_buffer = BytesIO()
+        Image.new('RGB', (3, 2), 'teal').save(image_buffer, format='PNG')
+        upload = SimpleUploadedFile('spa.png', image_buffer.getvalue(), content_type='image/png')
+
+        with TemporaryDirectory() as media_dir, override_settings(MEDIA_ROOT=media_dir):
+            with_image = Service.objects.create(
+                name='Uploaded spa image', price='1800.00', image=upload,
+            )
+            without_image = Service.objects.create(name='Image-free laundry', price='200.00')
+
+            response = self.client.get(reverse('home'))
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(list(response.context['services']), [without_image, with_image])
+            self.assertContains(
+                response,
+                f'<img src="{with_image.image.url}" alt="{with_image.name}" loading="lazy" />',
+            )
+            self.assertContains(response, f'aria-label="Image unavailable for {without_image.name}"')
+            self.assertEqual(response.content.count(b'class="service-card__image-placeholder"'), 1)
+            self.assertTrue(with_image.image.url.startswith('/media/services/'))
+            self.assertTrue((Path(media_dir) / with_image.image.name).is_file())
 
     def test_homepage_shows_empty_state_when_no_services_are_available(self):
         Service.objects.create(name='Unavailable item', price='100.00', is_available=False)
