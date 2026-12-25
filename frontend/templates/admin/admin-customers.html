@@ -1,25 +1,27 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title
-%}Customers | Saltwind Resort{% endblock %} {% block content %}
+{% extends "base/admin_base.html" %}
+{% block title %}Customers | Saltwind Resort{% endblock %}
+{% block content %}
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
     <h1>Customers</h1>
   </div>
-  <a
-    class="btn btn--primary"
-    href="{% url 'admin:accounts_user_add_customer' %}"
-    >Add customer</a
-  >
+  <span class="btn btn--primary" aria-disabled="true" title="Customer creation is not implemented yet">Add customer</span>
 </div>
-<div class="toolbar">
+<form class="toolbar" method="get" action="{% url 'accounts:admin_customer_list' %}" role="search" aria-label="Search customers">
   <input
     type="search"
-    placeholder="Search customers"
+    name="q"
+    placeholder="Search customers by name, email or phone"
     aria-label="Search customers"
-    data-filter-table="cu-t"
+    value="{{ search_query }}"
   />
-</div>
-<div class="table-wrap">
+  <button class="btn btn--primary btn--sm" type="submit">Search</button>
+</form>
+{% if filter_form.errors %}
+<div class="alert alert--error" role="alert">Please enter a valid customer search.</div>
+{% endif %}
+<div class="table-wrap"{% if not customers %} hidden{% endif %}>
   <table id="cu-t">
     <thead>
       <tr>
@@ -31,36 +33,20 @@
       </tr>
     </thead>
     <tbody>
+      {% for customer in customers %}
       <tr>
-        <td>Rahim Uddin</td>
-        <td>rahim@example.com</td>
-        <td>+880 1711 000001</td>
-        <td>4</td>
-        <td>12 Aug 2026</td>
+        <td>{{ customer.get_full_name|default:customer.email }}</td>
+        <td>{{ customer.email }}</td>
+        <td>{{ customer.phone|default:"—" }}</td>
+        <td class="num">{{ customer.booking_count }}</td>
+        <td>{{ customer.date_joined|date:"d M Y" }}</td>
       </tr>
-      <tr>
-        <td>Nadia Karim</td>
-        <td>nadia@example.com</td>
-        <td>+880 1811 000002</td>
-        <td>2</td>
-        <td>03 Oct 2026</td>
-      </tr>
-      <tr>
-        <td>Sohel Rana</td>
-        <td>sohel@example.com</td>
-        <td>+880 1911 000003</td>
-        <td>1</td>
-        <td>21 Nov 2026</td>
-      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
-<div class="empty-state" data-empty-for="cu-t" hidden>
+<div class="empty-state"{% if customers %} hidden{% endif %}>
   <h3>No customers found</h3>
-  <p class="muted">Registered guests will be listed here.</p>
+  <p class="muted">Registered customers will be listed here. Change the search to see more results.</p>
 </div>
-{% endblock %} {% block extra_js %}
-<script src="{% static 'js/interactions.js' %}" defer></script>
-<script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'js/charts.js' %}" defer></script>
 {% endblock %}
