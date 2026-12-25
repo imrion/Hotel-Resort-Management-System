@@ -3,11 +3,19 @@ from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
 
-from .forms import CustomerAuthenticationForm, CustomerProfileForm, CustomerRegistrationForm
+from core.permissions import SuperuserRequiredMixin
+
+from .forms import (
+    AdminCustomerListFilterForm,
+    CustomerAuthenticationForm,
+    CustomerProfileForm,
+    CustomerRegistrationForm,
+)
 from .models import User
 
 
@@ -78,3 +86,30 @@ class CustomerProfileView(LoginRequiredMixin, View):
         form.save()
         messages.success(request, 'Your profile has been updated.', extra_tags='account')
         return redirect('accounts:profile')
+
+
+class AdminCustomerListView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-customers.html'
+
+    def get(self, request):
+        filter_form = AdminCustomerListFilterForm(request.GET)
+        customers = User.objects.filter(role=User.Role.CUSTOMER).annotate(
+            booking_count=Count('bookings', distinct=True),
+        ).order_by('-date_joined', '-pk')
+        if filter_form.is_valid():
+            query = filter_form.cleaned_data['q']
+            if query:
+                customers = customers.filter(
+                    Q(first_name__icontains=query)
+                    | Q(last_name__icontains=query)
+                    | Q(email__icontains=query)
+                    | Q(phone__icontains=query)
+                )
+        else:
+            customers = customers.none()
+
+        return render(request, self.template_name, {
+            'customers': customers,
+            'filter_form': filter_form,
+            'search_query': request.GET.get('q', ''),
+        })

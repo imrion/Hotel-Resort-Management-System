@@ -71,3 +71,7 @@ class CustomerProfileForm(forms.ModelForm):
             'last_name': forms.TextInput(attrs={'autocomplete': 'family-name'}),
             'phone': forms.TelInput(attrs={'autocomplete': 'tel'}),
         }
+
+
+class AdminCustomerListFilterForm(forms.Form):
+    q = forms.CharField(required=False, max_length=254, strip=True)

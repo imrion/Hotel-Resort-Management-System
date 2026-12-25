@@ -60,6 +60,108 @@ class UserManagerTests(TestCase):
         self.assertTrue(user.is_superuser)
 
 
+class AdminCustomerListTests(TestCase):
+    def setUp(self):
+        self.url = reverse('accounts:admin_customer_list')
+        self.superuser = User.objects.create_superuser('admin-list@example.com', 'safe-test-password')
+        self.customer = User.objects.create_user(
+            'customer-list@example.com',
+            'safe-test-password',
+            first_name='Amina',
+            last_name='Rahman',
+            phone='01700000000',
+        )
+
+    def test_superuser_can_view_database_backed_customer_list(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Amina Rahman')
+        self.assertContains(response, self.customer.email)
+        self.assertContains(response, '01700000000')
+        self.assertContains(response, '0')
+        self.assertNotContains(response, 'rahim@example.com')
+        self.assertEqual(response.context['customers'].count(), 1)
+
+    def test_anonymous_customer_list_request_redirects_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_authenticated_non_superuser_is_denied(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_only_customer_role_users_are_listed(self):
+        User.objects.create_user(
+            'application-admin@example.com',
+            'safe-test-password',
+            role=User.Role.ADMIN,
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.context['customers'].count(), 1)
+        self.assertContains(response, self.customer.email)
+        self.assertNotContains(response, 'application-admin@example.com')
+
+    def test_search_matches_name_email_and_phone(self):
+        self.client.force_login(self.superuser)
+
+        for query in ('Amina', 'customer-list@example.com', '01700000000'):
+            with self.subTest(query=query):
+                response = self.client.get(self.url, {'q': query})
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, self.customer.email)
+                self.assertEqual(response.context['filter_form']['q'].value(), query)
+
+    def test_search_with_no_matches_shows_empty_state(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'missing-customer'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No customers found')
+        self.assertEqual(response.context['customers'].count(), 0)
+
+    def test_booking_count_comes_from_customer_bookings(self):
+        room = Room.objects.create(
+            room_number='CUST-101',
+            room_type='Garden',
+            nightly_rate='1200.00',
+            capacity=2,
+        )
+        Booking.objects.create(
+            customer=self.customer,
+            room=room,
+            check_in=timezone.localdate(),
+            check_out=timezone.localdate() + timezone.timedelta(days=1),
+            guest_count=1,
+            nightly_rate_snapshot='1200.00',
+        )
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.context['customers'][0].booking_count, 1)
+        self.assertContains(response, '<td class="num">1</td>', html=True)
+
+    def test_sidebar_links_to_customer_list_and_marks_it_active(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, f'href="{self.url}"')
+        self.assertContains(response, '<a href="/accounts/admin/" aria-current="page">Customers</a>', html=True)
+
+
 class PublicNavbarTests(TestCase):
     def setUp(self):
         self.customer = User.objects.create_user('customer@example.com', 'test-password')
