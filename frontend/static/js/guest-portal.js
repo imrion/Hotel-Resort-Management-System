@@ -76,8 +76,10 @@
       dateStyle: "full",
     }).format(new Date());
 
-  // Django pages receive server context later; browser-only preview behavior stays isolated here.
-  if (!document.body.hasAttribute("data-auth-preview")) return;
+  // Server-rendered food ordering must initialize without auth-preview markup.
+  const hasAuthPreview = document.body.hasAttribute("data-auth-preview");
+  const isGuestFoodOrderPage = Boolean($("[data-food-order-form]"));
+  if (!hasAuthPreview && !isGuestFoodOrderPage) return;
   const previewState = window.RMSAuthPreview?.getState?.() || {};
   window.addEventListener("storage", (event) => {
     if (event.key !== "saltwind.auth-preview.stays.v1") return;
@@ -504,32 +506,13 @@
     const basket = new Map();
     let visibleLimit = 6;
     let matchingDishes = [];
-    const categories = {
-      "Hilsa Curry Set": "dinner",
-      "Grilled Prawn Platter": "dinner",
-      "Chicken Biryani": "lunch",
-      "Fresh Fruit Bowl": "breakfast",
-      "Club Sandwich": "snacks",
-      "Crispy Fish Fritters": "snacks",
-      "Coconut Prawn Curry": "dinner",
-      "Mango Lassi": "drinks",
-      "Coastal Green Salad": "lunch",
-      "Spiced Grilled Fish": "dinner",
-      "Chocolate Lava Cake": "desserts",
-      "Coastal Lentil Soup": "lunch",
-    };
     dishes.forEach((card) => {
       const name = $("h2", card)?.textContent.trim();
-      const price = Number(
-        $(".dish-card__footer .price", card)?.textContent.replace(
-          /[^\d]/g,
-          "",
-        ) || 0,
-      );
-      card.dataset.foodCategory = categories[name] || "lunch";
-      card.dataset.foodPrice = String(price);
+      const price = Number(card.dataset.foodPrice || 0);
+      const foodId = String(card.dataset.foodId || "");
+      card.dataset.foodCategory = card.dataset.foodCategory || "other";
       const footer = $(".dish-card__footer", card);
-      if (!name || !price || !footer) return;
+      if (!name || !foodId || !price || !footer) return;
       const controls = document.createElement("div");
       controls.className = "food-card-controls";
       controls.innerHTML =
@@ -556,15 +539,9 @@
         add.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
-          if (!canSubmitGuestRequest()) {
-            window.RMS?.toast?.(
-              "An active checked-in stay is required.",
-              "info",
-            );
-            return;
-          }
           const image = $("img", card);
           const item = basket.get(name) || {
+            id: foodId,
             name,
             price,
             quantity: 0,
@@ -730,43 +707,22 @@
         !items.length || !$("[data-policy-agree]", foodPortal).checked;
     };
     $("[data-policy-agree]", foodPortal).addEventListener("change", renderCart);
-    $("[data-place-order]", foodPortal).addEventListener("click", () => {
-      const items = [...basket.values()].map((x) => ({ ...x }));
-      if (!canSubmitGuestRequest()) {
-        $("[data-cart-feedback]", foodPortal).textContent =
-          "An active checked-in stay is required. The order was not saved.";
+    const orderForm = $("[data-food-order-form]", foodPortal);
+    orderForm?.addEventListener("submit", (event) => {
+      const items = [...basket.values()];
+      if (!items.length || !$("[data-policy-agree]", foodPortal).checked) {
+        event.preventDefault();
         return;
       }
-      if (!items.length || !$("[data-policy-agree]", foodPortal).checked)
-        return;
-      const total = items.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0,
-      );
-      const order = {
-        id: `PREVIEW-${Date.now()}`,
-        date: new Date().toISOString(),
-        stayId: String(activeStay.stayRecord.id),
-        bookingId: String(activeStay.bookingId || activeStay.id),
-        items,
-        total,
-        status: "Pending",
-        type: "Food",
-      };
-      if (!write("orders", [order, ...ordersNow()])) {
-        $("[data-cart-feedback]", foodPortal).textContent =
-          "Could not save the browser preview. The order was not sent.";
-        return;
-      }
-      basket.clear();
-      $("[data-policy-agree]", foodPortal).checked = false;
-      renderCart();
-      $("[data-cart-feedback]", foodPortal).textContent =
-        "Preview only: this order is saved in this browser and has not been sent to resort staff.";
-      window.RMS?.toast?.(
-        "Preview order saved. It is not sent to resort staff.",
-        "info",
-      );
+      orderForm.querySelectorAll("[data-cart-payload]").forEach((input) => input.remove());
+      items.forEach((item) => {
+        const quantity = document.createElement("input");
+        quantity.type = "hidden";
+        quantity.name = `quantity_${item.id}`;
+        quantity.value = String(item.quantity);
+        quantity.dataset.cartPayload = "";
+        orderForm.append(quantity);
+      });
     });
     applyFilters();
     renderCart();
