@@ -133,6 +133,107 @@ class GuestFoodOrderingTests(TestCase):
         self.assertFalse(FoodOrder.objects.filter(stay=stay).exists())
 
 
+class AdminGuestRequestsTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_guest_requests')
+        self.admin = User.objects.create_superuser('guest-requests-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('guest-requests-customer@example.com', 'Customer-pass-92!')
+        self.room = Room.objects.create(room_number='GR-204', nightly_rate='300.00', capacity=2)
+        self.food = Food.objects.create(name='Bay Noodles', category='Dinner', price='450.00')
+        booking = Booking.objects.create(
+            customer=self.customer, room=self.room, check_in=date(2027, 4, 1),
+            check_out=date(2027, 4, 3), guest_count=1, nightly_rate_snapshot='300.00',
+            status=Booking.Status.CONFIRMED,
+        )
+        self.stay = Stay.objects.create(
+            booking=booking, segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out,
+        )
+        self.order = FoodOrder.objects.create(stay=self.stay)
+        FoodOrderItem.objects.create(
+            order=self.order, food=self.food, quantity=2, unit_price_snapshot='375.00',
+        )
+
+    def test_admin_access_is_superuser_only(self):
+        anonymous = self.client.get(self.url)
+        self.assertRedirects(anonymous, f'{reverse("accounts:login")}?next={self.url}')
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_default_pending_listing_shows_order_details_and_snapshot_total(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['orders']), [self.order])
+        self.assertEqual(response.context['selected_status'], FoodOrder.Status.PENDING)
+        self.assertEqual(response.context['orders'][0].total, 750)
+        self.assertContains(response, 'guest-requests-customer@example.com')
+        self.assertContains(response, 'GR-204')
+        self.assertContains(response, 'Bay Noodles')
+        self.assertContains(response, '375.00')
+        self.assertContains(response, '750.00')
+
+    def test_all_status_filter_lists_orders_across_statuses(self):
+        accepted = FoodOrder.objects.create(stay=self.stay, status=FoodOrder.Status.ACCEPTED)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url, {'status': 'ALL'})
+
+        self.assertEqual(set(response.context['orders']), {self.order, accepted})
+
+    def test_valid_transition_uses_existing_workflow(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+            'status_filter': 'ALL', 'staff_note': 'Confirmed by kitchen',
+        })
+
+        self.assertRedirects(response, f'{self.url}?status=ALL')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.ACCEPTED)
+        self.assertEqual(self.order.processed_by, self.admin)
+        self.assertEqual(self.order.staff_note, 'Confirmed by kitchen')
+        self.assertIsNotNone(self.order.processed_at)
+
+    def test_invalid_transition_does_not_change_order(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.DELIVERED,
+        })
+
+        self.assertRedirects(response, self.url)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
+
+    def test_reviewed_checkout_folio_blocks_order_transition(self):
+        CheckoutRequest.objects.create(stay=self.stay, status=CheckoutRequest.Status.BILL_REVIEWED)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+        })
+
+        self.assertRedirects(response, self.url)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
+
+    def test_transition_form_is_csrf_protected(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+
+        response = client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
+
+
 class AdminFoodListTests(TestCase):
     def setUp(self):
         self.url = reverse('admin_food_list')

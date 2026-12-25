@@ -1,3 +1,6 @@
+from decimal import Decimal
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -8,7 +11,6 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
-from urllib.parse import urlencode
 
 from core.permissions import SuperuserRequiredMixin
 from accounts.models import User
@@ -16,7 +18,11 @@ from bookings.workflows import guest_checked_in_stays
 
 from .forms import AdminFoodForm, AdminFoodListFilterForm
 from .models import Food, FoodOrder
-from .workflows import submit_food_order
+from .workflows import (
+    available_food_order_transitions,
+    process_food_order,
+    submit_food_order,
+)
 
 
 class EligibleGuestStayMixin(LoginRequiredMixin):
@@ -129,6 +135,97 @@ class GuestFoodOrderHistoryView(EligibleGuestStayMixin, View):
             'active_stays': active_stays,
             'orders': orders,
         })
+
+
+class AdminGuestRequestsView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-guest-requests.html'
+
+    def get(self, request):
+        selected_status = request.GET.get('status', FoodOrder.Status.PENDING)
+        valid_statuses = {value for value, _label in FoodOrder.Status.choices}
+        if selected_status != 'ALL' and selected_status not in valid_statuses:
+            selected_status = FoodOrder.Status.PENDING
+
+        orders = FoodOrder.objects.select_related(
+            'stay__booking__customer', 'stay__booking__room',
+        ).prefetch_related('items__food')
+        if selected_status != 'ALL':
+            orders = orders.filter(status=selected_status)
+
+        query = request.GET.get('q', '').strip()[:100]
+        if query:
+            search = (
+                Q(stay__booking__customer__first_name__icontains=query)
+                | Q(stay__booking__customer__last_name__icontains=query)
+                | Q(stay__booking__customer__email__icontains=query)
+                | Q(stay__booking__room__room_number__icontains=query)
+                | Q(items__food__name__icontains=query)
+            )
+            if query.isascii() and query.isdecimal():
+                search |= Q(pk=int(query))
+            orders = orders.filter(search).distinct()
+
+        orders = list(orders)
+        for order in orders:
+            order.total = sum(
+                (item.unit_price_snapshot * item.quantity for item in order.items.all()),
+                start=Decimal('0.00'),
+            )
+            available = available_food_order_transitions(order.status)
+            order.available_transitions = [
+                (value, label)
+                for value, label in FoodOrder.Status.choices
+                if value in available
+            ]
+
+        return render(request, self.template_name, {
+            'orders': orders,
+            'selected_status': selected_status,
+            'status_choices': FoodOrder.Status.choices,
+            'query': query,
+            'pending_count': FoodOrder.objects.filter(status=FoodOrder.Status.PENDING).count(),
+            'accepted_count': FoodOrder.objects.filter(status=FoodOrder.Status.ACCEPTED).count(),
+            'rejected_count': FoodOrder.objects.filter(status=FoodOrder.Status.REJECTED).count(),
+            'in_progress_count': FoodOrder.objects.filter(status=FoodOrder.Status.PREPARING).count(),
+        })
+
+    def post(self, request):
+        order_id = request.POST.get('order_id', '')
+        if not order_id.isascii() or not order_id.isdecimal() or len(order_id) > 19:
+            raise Http404('Food order not found')
+        order_pk = int(order_id)
+        if not 0 < order_pk <= 2**63 - 1:
+            raise Http404('Food order not found')
+
+        selected_status = request.POST.get('status_filter', FoodOrder.Status.PENDING)
+        if selected_status != 'ALL' and selected_status not in FoodOrder.Status.values:
+            selected_status = FoodOrder.Status.PENDING
+        query = request.POST.get('q', '').strip()[:100]
+
+        try:
+            order = process_food_order(
+                order_id=order_pk,
+                staff_user=request.user,
+                new_status=request.POST.get('new_status', ''),
+                note=request.POST.get('staff_note', '').strip(),
+            )
+        except FoodOrder.DoesNotExist as exc:
+            raise Http404('Food order not found') from exc
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+        else:
+            messages.success(
+                request,
+                f'Food order #{order.pk} was updated to {order.get_status_display()}.',
+            )
+
+        params = []
+        if selected_status != FoodOrder.Status.PENDING:
+            params.append(f'status={selected_status}')
+        if query:
+            params.append(f'q={urlencode({"q": query})[2:]}')
+        url = reverse('admin_guest_requests')
+        return redirect(f'{url}?{"&".join(params)}' if params else url)
 
 
 class AdminFoodListView(SuperuserRequiredMixin, View):
