@@ -60,24 +60,113 @@ class GuestDashboardAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_stay'], eligible)
+        self.assertEqual(response.context['active_stays'], [eligible])
+        self.assertIn('gross_total', response.context['booking_folio'])
+        self.assertIn('net_paid_total', response.context['booking_folio'])
+        self.assertIn('balance_due', response.context['booking_folio'])
+        self.assertContains(response, 'Booking Total')
+        self.assertContains(response, 'Gross Total: BDT 8400.00')
+        self.assertContains(response, 'Net paid: BDT 0.00')
+        self.assertContains(response, 'Balance due: BDT 8400.00')
+        self.assertContains(response, self.customer.email)
+        self.assertContains(response, 'DASH-101')
 
     def test_confirmed_booking_without_checked_in_stay_is_denied(self):
         self.make_stay(self.customer, stay_status=Stay.Status.NOT_ARRIVED)
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
+    def test_dashboard_food_cta_uses_public_menu_and_hides_unavailable_services_cta(self):
+        self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, f'href="{reverse("food_menu")}"')
+        self.assertContains(response, 'Browse menu')
+        self.assertNotContains(response, 'guest_food_order')
+        self.assertNotContains(response, 'guest_services')
+        self.assertNotContains(response, 'Resort Services')
+
     def test_non_customer_is_denied(self):
+        stay = self.make_stay(self.admin)
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+        response = self.client.post(reverse('guest_checkout_request', kwargs={'stay_id': stay.pk}))
+        self.assertEqual(response.status_code, 403)
 
     def test_requested_active_stay_is_selected_from_eligible_stays(self):
-        self.make_stay(self.customer)
+        first = self.make_stay(self.customer)
         second = self.make_stay(self.customer)
         self.client.force_login(self.customer)
 
         response = self.client.get(self.url, {'stay': second.pk})
 
         self.assertEqual(response.context['active_stay'], second)
+        self.assertEqual(response.context['active_stays'], [first, second])
+
+    def test_dashboard_activity_is_scoped_to_selected_stay(self):
+        selected = self.make_stay(self.customer)
+        other = self.make_stay(self.customer)
+        service = Service.objects.create(name='Extra towels', price='0.00')
+        selected_order = FoodOrder.objects.create(stay=selected, status=FoodOrder.Status.PREPARING)
+        FoodOrder.objects.create(stay=other, status=FoodOrder.Status.DELIVERED)
+        ServiceRequest.objects.create(
+            stay=selected, service=service, quantity=1, unit_price_snapshot='0.00',
+            status=ServiceRequest.Status.REQUESTED,
+        )
+        ServiceRequest.objects.create(
+            stay=other, service=service, quantity=1, unit_price_snapshot='0.00',
+            status=ServiceRequest.Status.REQUESTED,
+        )
+        CheckoutRequest.objects.create(stay=selected)
+        CheckoutRequest.objects.create(stay=other)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': selected.pk})
+
+        self.assertEqual(response.context['recent_order'], selected_order)
+        self.assertEqual(response.context['pending_service_count'], 1)
+        self.assertEqual(len(response.context['recent_activities']), 3)
+        self.assertContains(response, 'Food order')
+        self.assertContains(response, 'Extra towels')
+
+    def test_checkout_request_is_created_once_and_stay_remains_checked_in(self):
+        stay = self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+        url = reverse('guest_checkout_request', kwargs={'stay_id': stay.pk})
+
+        first_response = self.client.post(url)
+        second_response = self.client.post(url)
+
+        self.assertRedirects(first_response, f'{self.url}?stay={stay.pk}')
+        self.assertRedirects(second_response, f'{self.url}?stay={stay.pk}')
+        self.assertEqual(CheckoutRequest.objects.filter(stay=stay).count(), 1)
+        stay.refresh_from_db()
+        self.assertEqual(stay.status, Stay.Status.CHECKED_IN)
+        self.assertContains(self.client.get(self.url, {'stay': stay.pk}), 'Check-out request: Requested')
+
+    def test_checkout_request_rejects_a_stay_owned_by_another_customer(self):
+        stay = self.make_stay(self.other_customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.post(reverse('guest_checkout_request', kwargs={'stay_id': stay.pk}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(CheckoutRequest.objects.filter(stay=stay).exists())
+
+    def test_existing_later_checkout_status_is_preserved(self):
+        stay = self.make_stay(self.customer)
+        existing = CheckoutRequest.objects.create(stay=stay, status=CheckoutRequest.Status.BILL_REVIEWED)
+        self.client.force_login(self.customer)
+
+        response = self.client.post(reverse('guest_checkout_request', kwargs={'stay_id': stay.pk}))
+
+        self.assertRedirects(response, f'{self.url}?stay={stay.pk}')
+        self.assertEqual(CheckoutRequest.objects.filter(stay=stay).count(), 1)
+        dashboard = self.client.get(self.url, {'stay': stay.pk})
+        self.assertEqual(dashboard.context['active_checkout_request'], existing)
+        self.assertContains(dashboard, 'Check-out request: Bill reviewed')
 
 
 class CustomerBookingRequestTests(TestCase):

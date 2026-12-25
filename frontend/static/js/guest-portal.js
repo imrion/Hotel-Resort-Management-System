@@ -139,7 +139,8 @@
       } catch {}
     });
   const stayPicker = $("[data-active-stays]");
-  if (stayPicker && (previewState.activeStays || []).length > 1) {
+  const serverDashboard = Boolean($("[data-server-dashboard]"));
+  if (!serverDashboard && stayPicker && (previewState.activeStays || []).length > 1) {
     stayPicker.hidden = false;
     stayPicker.replaceChildren();
     const label = document.createElement("strong");
@@ -355,7 +356,7 @@
   }
 
   const dashboardStats = $$(".guest-stats .guest-stat");
-  if (BOOKING && dashboardStats.length >= 4) {
+  if (!serverDashboard && BOOKING && dashboardStats.length >= 4) {
     $("[data-guest-name]") &&
       ($("[data-guest-name]").textContent =
         `${previewState.user?.fullName || "Guest"}.`);
