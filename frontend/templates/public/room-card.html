@@ -4,7 +4,7 @@
       data-room
 
     >
-      <a href="{% url 'room_detail' %}?room={{ room.pk }}" tabindex="-1">
+      <a href="{% url 'room_detail' %}?room={{ room.pk }}&amp;check_in={{ request.GET.check_in|urlencode }}&amp;check_out={{ request.GET.check_out|urlencode }}&amp;guests={{ request.GET.guests|urlencode }}" tabindex="-1">
         {% if room.image %}
         <img src="{{ room.image.url }}" alt="{{ room.room_type }}" width="600" height="400" loading="lazy" />
         {% elif room.image_url %}
@@ -14,14 +14,14 @@
         {% endif %}
       </a>
       <div class="room-card__body">
-        <h3><a href="{% url 'room_detail' %}?room={{ room.pk }}">{{ room.room_type }}</a></h3>
+        <h3><a href="{% url 'room_detail' %}?room={{ room.pk }}&amp;check_in={{ request.GET.check_in|urlencode }}&amp;check_out={{ request.GET.check_out|urlencode }}&amp;guests={{ request.GET.guests|urlencode }}">{{ room.room_type }}</a></h3>
         <p class="room-card__meta">Room {{ room.room_number }} &middot; sleeps {{ room.capacity }}</p>
         <div>{% if room.included_meals %}<span class="badge badge--meal">{{ room.included_meals }}</span>{% endif %}</div>
         <div class="room-card__foot">
           <span class="price">BDT {{ room.nightly_rate|floatformat:'-2' }} <small>/ night</small></span>
-          <a class="btn btn--primary btn--sm" href="{% url 'room_detail' %}?room={{ room.pk }}">Details</a>
+          <a class="btn btn--primary btn--sm" href="{% url 'room_detail' %}?room={{ room.pk }}&amp;check_in={{ request.GET.check_in|urlencode }}&amp;check_out={{ request.GET.check_out|urlencode }}&amp;guests={{ request.GET.guests|urlencode }}">Details</a>
           {% url 'booking_create' as booking_create_url %}
-          {% if booking_create_url %}<a class="btn btn--primary btn--sm" href="{{ booking_create_url }}?room={{ room.pk }}" data-book-room>Reserve</a>{% else %}<button class="btn btn--primary btn--sm" type="button" disabled>Reserve</button>{% endif %}
+          {% if booking_create_url %}<a class="btn btn--primary btn--sm" href="{{ booking_create_url }}?room={{ room.pk }}&amp;check_in={{ request.GET.check_in|urlencode }}&amp;check_out={{ request.GET.check_out|urlencode }}&amp;guests={{ request.GET.guests|urlencode }}" data-book-room>Reserve</a>{% else %}<button class="btn btn--primary btn--sm" type="button" disabled>Reserve</button>{% endif %}
         </div>
       </div>
     </article>

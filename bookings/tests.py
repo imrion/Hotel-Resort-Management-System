@@ -1,4 +1,4 @@
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -14,6 +14,143 @@ from rooms.models import Room
 from services.models import Service, ServiceRequest
 from payments.billing import calculate_booking_folio
 from .models import Booking, BookingFood, BookingService, CheckoutRequest, Stay
+
+
+class CustomerBookingRequestTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('request-customer@example.com', 'safe-test-password')
+        self.admin = User.objects.create_superuser('request-admin@example.com', 'safe-test-password')
+        self.room = Room.objects.create(
+            room_number='REQ-101',
+            room_type='Sea View',
+            nightly_rate='4200.00',
+            capacity=3,
+        )
+        self.url = reverse('booking_create')
+        self.data = {
+            'room': self.room.pk,
+            'check_in': '2027-03-10',
+            'check_out': '2027-03-12',
+            'guest_count': '2',
+        }
+
+    def test_anonymous_user_is_sent_to_login_and_customer_gets_prefilled_form(self):
+        response = self.client.get(self.url, {
+            'room': self.room.pk,
+            'check_in': '2027-03-10',
+            'check_out': '2027-03-12',
+            'guests': '2',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(f'{reverse("accounts:login")}?next='))
+
+        self.client.force_login(self.customer)
+        response = self.client.get(self.url, {
+            'room': self.room.pk,
+            'check_in': '2027-03-10',
+            'check_out': '2027-03-12',
+            'guests': '2',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['form']['room'].value(), str(self.room.pk))
+        self.assertEqual(response.context['form']['guest_count'].value(), '2')
+        self.assertContains(response, 'BDT 4200')
+
+    def test_customer_submission_creates_pending_booking_with_rate_snapshot_and_no_stay(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.post(self.url, self.data)
+
+        self.assertRedirects(response, reverse('home'))
+        booking = Booking.objects.get()
+        self.assertEqual(booking.customer, self.customer)
+        self.assertEqual(booking.room, self.room)
+        self.assertEqual(booking.status, Booking.Status.PENDING)
+        self.assertEqual(booking.nightly_rate_snapshot, Decimal('4200.00'))
+        self.assertEqual(booking.guest_count, 2)
+        self.assertFalse(Stay.objects.filter(booking=booking).exists())
+        self.assertFalse(hasattr(booking, 'total_amount'))
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_non_customer_cannot_submit_booking_request(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Booking.objects.exists())
+
+    def test_booking_request_post_requires_csrf_token(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.customer)
+        page = csrf_client.get(self.url)
+        csrf_token = page.cookies['csrftoken'].value
+
+        denied = csrf_client.post(self.url, self.data)
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(Booking.objects.exists())
+
+        response = csrf_client.post(self.url, self.data, HTTP_X_CSRFTOKEN=csrf_token)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Booking.objects.get().status, Booking.Status.PENDING)
+
+    def test_invalid_dates_capacity_and_inactive_room_are_rejected(self):
+        self.client.force_login(self.customer)
+
+        bad_dates = {**self.data, 'check_out': '2027-03-10'}
+        response = self.client.post(self.url, bad_dates)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Booking.objects.exists())
+
+        over_capacity = {**self.data, 'guest_count': '4'}
+        response = self.client.post(self.url, over_capacity)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Booking.objects.exists())
+
+        self.room.operational_status = Room.OperationalStatus.INACTIVE
+        self.room.save(update_fields=('operational_status',))
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Booking.objects.exists())
+
+    def test_confirmed_overlap_is_rejected_but_adjacent_dates_are_allowed(self):
+        Booking.objects.create(
+            customer=self.customer,
+            room=self.room,
+            check_in=date(2027, 3, 8),
+            check_out=date(2027, 3, 10),
+            guest_count=1,
+            nightly_rate_snapshot='4200.00',
+            status=Booking.Status.CONFIRMED,
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Booking.objects.count(), 2)
+        created = Booking.objects.exclude(status=Booking.Status.CONFIRMED).get()
+        self.assertEqual(created.status, Booking.Status.PENDING)
+
+        overlapping = {**self.data, 'check_in': '2027-03-09', 'check_out': '2027-03-11'}
+        response = self.client.post(self.url, overlapping)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Booking.objects.count(), 2)
+
+    def test_rooms_reserve_link_uses_booking_request_route_and_carries_search_values(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(reverse('room_list'), {
+            'check_in': '2027-03-10',
+            'check_out': '2027-03-12',
+            'guests': '2',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'/bookings/request/?room={self.room.pk}&amp;check_in=2027-03-10&amp;check_out=2027-03-12&amp;guests=2',
+        )
 
 
 class ReservationModelTests(TestCase):
