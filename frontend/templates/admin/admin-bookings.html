@@ -86,13 +86,19 @@
                 <button class="btn btn--danger btn--sm" type="submit">Reject</button>
               </form>
               {% endif %}
-              {% for stay in booking.stays.all %}
-                {% if booking.status == 'CONFIRMED' and stay.status == 'NOT_ARRIVED' %}
-                <button class="btn btn--primary btn--sm" type="button" disabled aria-disabled="true">Check In</button>
-                {% elif stay.status == 'CHECKED_IN' %}
-                <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Check Out</button>
+              {% if booking.status == 'CONFIRMED' %}
+                {% if not booking.stays.all %}
+                <a class="btn btn--primary btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}">Check In</a>
+                {% else %}
+                  {% for stay in booking.stays.all %}
+                    {% if stay.status == 'NOT_ARRIVED' %}
+                    <a class="btn btn--primary btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}&amp;stay={{ stay.pk }}">Check In</a>
+                    {% elif stay.status == 'CHECKED_IN' %}
+                    <a class="btn btn--danger btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}&amp;stay={{ stay.pk }}">Check Out</a>
+                    {% endif %}
+                  {% endfor %}
                 {% endif %}
-              {% endfor %}
+              {% endif %}
             </div>
           </td>
         </tr>

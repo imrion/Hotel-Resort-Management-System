@@ -195,6 +195,47 @@ class AdminBookingListTests(TestCase):
         self.assertContains(response, 'type="submit">Reject</button>')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
 
+    def test_confirmed_booking_without_stay_links_check_in_to_booking_detail(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            f'href="{reverse("admin_booking_detail")}?booking={self.booking.pk}">Check In</a>',
+        )
+
+    def test_list_check_in_and_check_out_links_select_the_matching_stay(self):
+        not_arrived = Stay.objects.create(
+            booking=self.booking,
+            segment_start_date=date(2027, 1, 10),
+            segment_end_date=date(2027, 1, 11),
+        )
+        checked_in = Stay.objects.create(
+            booking=self.booking,
+            segment_start_date=date(2027, 1, 11),
+            segment_end_date=date(2027, 1, 12),
+            status=Stay.Status.CHECKED_IN,
+            actual_check_in_at=timezone.now(),
+            checked_in_by=self.admin,
+            identity_verified_at=timezone.now(),
+            identity_verified_by=self.admin,
+            identity_verification_method='Government ID',
+        )
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        detail_url = reverse('admin_booking_detail')
+        self.assertContains(
+            response,
+            f'href="{detail_url}?booking={self.booking.pk}&amp;stay={not_arrived.pk}">Check In</a>',
+        )
+        self.assertContains(
+            response,
+            f'href="{detail_url}?booking={self.booking.pk}&amp;stay={checked_in.pk}">Check Out</a>',
+        )
+
     def test_anonymous_redirect_and_authenticated_non_superuser_denial(self):
         response = self.client.get(self.url)
         self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
