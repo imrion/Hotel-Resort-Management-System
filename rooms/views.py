@@ -1,13 +1,33 @@
+from django.contrib import messages
 from django.core.paginator import EmptyPage, Paginator
-from django.db.models import Exists, OuterRef
+from django.db import transaction
+from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models.deletion import ProtectedError
+from django.db.models.functions import Cast
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.views import View
+from urllib.parse import urlencode
 
 from bookings.availability import confirmed_overlaps
-from .forms import RoomFilterForm
+from core.permissions import SuperuserRequiredMixin
+from .forms import AdminRoomForm, AdminRoomListFilterForm, RoomFilterForm
 from .models import Room
+
+
+def _admin_room_list_redirect(request):
+    params = {}
+    query = request.POST.get('q', '').strip()
+    status = request.POST.get('status', '')
+    valid_statuses = {value for value, _ in Room.OperationalStatus.choices}
+    if query:
+        params['q'] = query[:100]
+    if status in valid_statuses:
+        params['status'] = status
+    url = reverse('admin_room_list')
+    return redirect(f'{url}?{urlencode(params)}' if params else url)
 
 
 def public_rooms():
@@ -29,6 +49,119 @@ def filtered_rooms(filters):
         'capacity': ('-capacity', 'pk'),
     }
     return rooms.order_by(*ordering.get(filters.get('room_sort'), ('pk',)))
+
+
+class AdminRoomListView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-rooms.html'
+
+    def get(self, request):
+        filter_form = AdminRoomListFilterForm(request.GET)
+        rooms = Room.objects.all()
+        if filter_form.is_valid():
+            query = filter_form.cleaned_data['q'].strip()
+            status = filter_form.cleaned_data['status']
+            if query:
+                rooms = rooms.annotate(
+                    nightly_rate_text=Cast('nightly_rate', CharField()),
+                    capacity_text=Cast('capacity', CharField()),
+                ).filter(
+                    Q(room_number__icontains=query)
+                    | Q(room_type__icontains=query)
+                    | Q(included_meals__icontains=query)
+                    | Q(operational_status__icontains=query)
+                    | Q(nightly_rate_text__icontains=query)
+                    | Q(capacity_text__icontains=query)
+                )
+            if status:
+                rooms = rooms.filter(operational_status=status)
+        else:
+            rooms = rooms.none()
+        return render(request, self.template_name, {
+            'rooms': rooms,
+            'filter_form': filter_form,
+        })
+
+
+class AdminRoomCreateView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-room-form.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': AdminRoomForm()})
+
+    def post(self, request):
+        form = AdminRoomForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+
+        form.save()
+        messages.success(request, 'Room was created successfully.')
+        return redirect('admin_room_list')
+
+
+class AdminRoomEditView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-room-form.html'
+
+    def get(self, request, pk):
+        room = get_object_or_404(Room, pk=pk)
+        form = AdminRoomForm(instance=room)
+        return render(request, self.template_name, {'form': form, 'room': room, 'is_edit': True})
+
+    def post(self, request, pk):
+        room = get_object_or_404(Room, pk=pk)
+        form = AdminRoomForm(request.POST, request.FILES, instance=room)
+        if not form.is_valid():
+            return render(request, self.template_name, {
+                'form': form,
+                'room': room,
+                'is_edit': True,
+            }, status=400)
+
+        form.save()
+        messages.success(request, f'Room {room.room_number} was updated successfully.')
+        return redirect('admin_room_list')
+
+
+class AdminRoomDeleteView(SuperuserRequiredMixin, View):
+    def post(self, request):
+        room_id = request.POST.get('record_id', '')
+        if not room_id.isascii() or not room_id.isdecimal() or len(room_id) > 19:
+            raise Http404('Room not found')
+        room_pk = int(room_id)
+        if not 0 < room_pk <= 2**63 - 1:
+            raise Http404('Room not found')
+
+        try:
+            with transaction.atomic():
+                room = get_object_or_404(Room.objects.select_for_update(), pk=room_pk)
+                room_number = room.room_number
+                if room.bookings.exists():
+                    messages.error(
+                        request,
+                        f'Room {room_number} has booking history and cannot be deleted. '
+                        'Its booking records have been preserved.',
+                    )
+                else:
+                    room.delete()
+                    messages.success(request, f'Room {room_number} was permanently deleted.')
+        except ProtectedError:
+            messages.error(
+                request,
+                f'Room {room_number} has booking history and cannot be deleted. '
+                'Its booking records have been preserved.',
+            )
+        return _admin_room_list_redirect(request)
+
+
+class AdminRoomDeactivateView(SuperuserRequiredMixin, View):
+    def post(self, request, pk):
+        room = get_object_or_404(Room, pk=pk)
+        if room.operational_status != Room.OperationalStatus.INACTIVE:
+            room.operational_status = Room.OperationalStatus.INACTIVE
+            room.save(update_fields=('operational_status', 'updated_at'))
+            messages.success(request, f'Room {room.room_number} was deactivated.')
+        else:
+            messages.info(request, f'Room {room.room_number} is already inactive.')
+        return _admin_room_list_redirect(request)
 
 
 class RoomListView(View):

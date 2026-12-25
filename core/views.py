@@ -1,16 +1,9 @@
 from django.shortcuts import render
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views import View
 
+from .permissions import SuperuserRequiredMixin
 from rooms.views import public_rooms
 from services.models import Service
-
-
-class SuperuserRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
-    login_url = 'accounts:login'
-
-    def test_func(self):
-        return self.request.user.is_superuser
 
 
 class AdminDashboardView(SuperuserRequiredMixin, View):

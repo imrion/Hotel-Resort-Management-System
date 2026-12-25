@@ -1,5 +1,5 @@
 function initializeRoomImagePreview() {
-  const input = document.getElementById("id_image");
+  const input = document.getElementById("id_image") || document.getElementById("image");
   if (!input || input.type !== "file") return;
 
   const preview = document.createElement("img");
