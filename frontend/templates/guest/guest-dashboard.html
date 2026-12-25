@@ -7,7 +7,7 @@
 {% block content %}
 <section class="welcome-panel guest-hero">
   <span class="welcome-panel__date">YOUR STAY, YOUR WAY</span>
-  <h1>Welcome, <em data-guest-name>Guest.</em></h1>
+  <h1>Welcome, <em data-guest-name>{{ user.get_full_name|default:user.email }}</em></h1>
   <p>
     Your comfort is our priority. Find everything you need for a relaxing stay
     right here.
@@ -18,8 +18,8 @@
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">▰</span
     ><span class="stat__label">Room status</span
-    ><strong class="stat__value">—</strong
-    ><span class="stat__note">Stay details unavailable</span>
+    ><strong class="stat__value">{{ active_stay.get_status_display }}</strong
+    ><span class="stat__note">{{ active_stay.segment_start_date }} – {{ active_stay.segment_end_date }}</span>
   </article>
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">▤</span
@@ -98,9 +98,19 @@
 <section
   class="portal-note row"
   data-active-stays
-  hidden
+  data-server-dashboard
+  {% if active_stays|length < 2 %}hidden{% endif %}
   aria-label="Choose an active stay"
-></section>
+>
+  {% if active_stays|length > 1 %}
+    <strong>Your active stays</strong>
+    {% for stay in active_stays %}
+      <a class="btn btn--ghost btn--sm" href="?stay={{ stay.pk }}">
+        Booking #{{ stay.booking_id }} · Stay #{{ stay.pk }} · Room {{ stay.booking.room.room_number }}{% if stay.pk == active_stay.pk %} · Current{% endif %}
+      </a>
+    {% endfor %}
+  {% endif %}
+</section>
 <div class="portal-grid guest-lower">
   <section class="portal-panel guest-activity">
     <h2>

@@ -48,13 +48,19 @@ class GuestDashboardView(LoginRequiredMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request):
-        stays = guest_checked_in_stays(request.user)
+        stays = list(guest_checked_in_stays(request.user))
         requested_stay_id = request.GET.get('stay')
-        active_stay = stays.filter(pk=requested_stay_id).first() if requested_stay_id else None
-        active_stay = active_stay or stays.first()
-        if active_stay is None:
+        active_stay = next(
+            (stay for stay in stays if str(stay.pk) == requested_stay_id),
+            stays[0] if stays else None,
+        )
+        if not stays:
             raise PermissionDenied
-        return render(request, self.template_name, {'active_stay': active_stay, 'user': request.user})
+        return render(request, self.template_name, {
+            'active_stay': active_stay,
+            'active_stays': stays,
+            'user': request.user,
+        })
 
 
 class BookingCreateView(LoginRequiredMixin, View):

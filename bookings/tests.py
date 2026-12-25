@@ -60,6 +60,9 @@ class GuestDashboardAccessTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_stay'], eligible)
+        self.assertEqual(response.context['active_stays'], [eligible])
+        self.assertContains(response, self.customer.email)
+        self.assertContains(response, 'DASH-101')
 
     def test_confirmed_booking_without_checked_in_stay_is_denied(self):
         self.make_stay(self.customer, stay_status=Stay.Status.NOT_ARRIVED)
@@ -71,13 +74,14 @@ class GuestDashboardAccessTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_requested_active_stay_is_selected_from_eligible_stays(self):
-        self.make_stay(self.customer)
+        first = self.make_stay(self.customer)
         second = self.make_stay(self.customer)
         self.client.force_login(self.customer)
 
         response = self.client.get(self.url, {'stay': second.pk})
 
         self.assertEqual(response.context['active_stay'], second)
+        self.assertEqual(response.context['active_stays'], [first, second])
 
 
 class CustomerBookingRequestTests(TestCase):
