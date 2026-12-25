@@ -3,6 +3,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -11,10 +12,244 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from accounts.models import User
-from bookings.models import Booking, Stay
+from bookings.models import Booking, CheckoutRequest, Stay
 from rooms.models import Room
 
 from .models import Food, FoodOrder, FoodOrderItem
+
+
+class GuestFoodOrderingTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('guest-food@example.com', 'safe-test-password')
+        self.other_customer = User.objects.create_user('other-food@example.com', 'safe-test-password')
+        self.admin = User.objects.create_superuser('food-staff@example.com', 'safe-test-password')
+        self.room = Room.objects.create(room_number='GF-101', nightly_rate='250.00', capacity=2)
+        self.food = Food.objects.create(name='Coastal Soup', category='Lunch', price='120.00')
+        self.unavailable_food = Food.objects.create(
+            name='Unavailable Tart', category='Dessert', price='90.00', is_available=False,
+        )
+        self.order_url = reverse('guest_food_order')
+        self.history_url = reverse('guest_orders')
+
+    def make_stay(self, customer):
+        booking = Booking.objects.create(
+            customer=customer, room=self.room, check_in=date(2027, 3, 10),
+            check_out=date(2027, 3, 12), guest_count=1,
+            nightly_rate_snapshot='250.00', status=Booking.Status.CONFIRMED,
+        )
+        now = timezone.now()
+        return Stay.objects.create(
+            booking=booking, segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out, status=Stay.Status.CHECKED_IN,
+            actual_check_in_at=now, checked_in_by=self.admin,
+            identity_verified_at=now, identity_verified_by=self.admin,
+            identity_verification_method='Government ID',
+        )
+
+    def test_order_uses_existing_workflow_and_price_snapshot(self):
+        stay = self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.post(self.order_url, {
+            'stay': stay.pk, f'quantity_{self.food.pk}': '2', 'guest_note': 'No chilli',
+        })
+
+        self.assertRedirects(response, f'{self.history_url}?stay={stay.pk}')
+        order = FoodOrder.objects.get(stay=stay)
+        item = order.items.get(food=self.food)
+        self.assertEqual(item.quantity, 2)
+        self.assertEqual(str(item.unit_price_snapshot), '120.00')
+
+    def test_order_page_loads_versioned_guest_portal_script(self):
+        stay = self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.order_url, {'stay': stay.pk})
+
+        self.assertContains(
+            response,
+            '/static/js/guest-portal.js?v=guest-order-checkout-20261225',
+        )
+
+    def test_invalid_quantity_and_unavailable_food_are_rejected(self):
+        stay = self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+        for quantity in ('abc', '-1', '1.5', '0'):
+            with self.subTest(quantity=quantity):
+                response = self.client.post(self.order_url, {
+                    'stay': stay.pk, f'quantity_{self.food.pk}': quantity,
+                })
+                self.assertEqual(response.status_code, 400)
+        response = self.client.post(self.order_url, {
+            'stay': stay.pk, f'quantity_{self.unavailable_food.pk}': '1',
+        })
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(FoodOrder.objects.filter(stay=stay).exists())
+
+    def test_ordering_requires_an_owned_eligible_stay_and_customer(self):
+        other_stay = self.make_stay(self.other_customer)
+        self.client.force_login(self.customer)
+        response = self.client.post(self.order_url, {
+            'stay': other_stay.pk, f'quantity_{self.food.pk}': '1',
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(FoodOrder.objects.exists())
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.order_url).status_code, 403)
+        self.assertEqual(self.client.get(self.history_url).status_code, 403)
+
+    def test_history_is_only_for_selected_eligible_stay(self):
+        selected = self.make_stay(self.customer)
+        other = self.make_stay(self.customer)
+        foreign = self.make_stay(self.other_customer)
+        selected_order = FoodOrder.objects.create(stay=selected)
+        other_order = FoodOrder.objects.create(stay=other)
+        foreign_order = FoodOrder.objects.create(stay=foreign)
+        for order in (selected_order, other_order, foreign_order):
+            FoodOrderItem.objects.create(
+                order=order, food=self.food, quantity=1, unit_price_snapshot='120.00',
+            )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.history_url, {'stay': selected.pk})
+
+        self.assertEqual(list(response.context['orders']), [selected_order])
+        self.assertContains(response, 'Coastal Soup')
+        self.assertContains(response, 'Total: BDT 120.00')
+        self.assertNotContains(response, f'Order #{other_order.pk}')
+        self.assertNotContains(response, f'Order #{foreign_order.pk}')
+
+    def test_active_checkout_still_blocks_order_submission(self):
+        stay = self.make_stay(self.customer)
+        CheckoutRequest.objects.create(stay=stay)
+        self.client.force_login(self.customer)
+
+        page = self.client.get(self.order_url, {'stay': stay.pk})
+        self.assertTrue(page.context['orders_paused'])
+        self.assertContains(page, 'Food orders are paused while a checkout request is active')
+
+        response = self.client.post(self.order_url, {
+            'stay': stay.pk, f'quantity_{self.food.pk}': '1',
+        })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(FoodOrder.objects.filter(stay=stay).exists())
+
+
+class AdminGuestRequestsTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_guest_requests')
+        self.admin = User.objects.create_superuser('guest-requests-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('guest-requests-customer@example.com', 'Customer-pass-92!')
+        self.room = Room.objects.create(room_number='GR-204', nightly_rate='300.00', capacity=2)
+        self.food = Food.objects.create(name='Bay Noodles', category='Dinner', price='450.00')
+        booking = Booking.objects.create(
+            customer=self.customer, room=self.room, check_in=date(2027, 4, 1),
+            check_out=date(2027, 4, 3), guest_count=1, nightly_rate_snapshot='300.00',
+            status=Booking.Status.CONFIRMED,
+        )
+        self.stay = Stay.objects.create(
+            booking=booking, segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out,
+        )
+        self.order = FoodOrder.objects.create(stay=self.stay)
+        FoodOrderItem.objects.create(
+            order=self.order, food=self.food, quantity=2, unit_price_snapshot='375.00',
+        )
+
+    def test_checkout_requests_are_listed_with_workflow_actions(self):
+        checkout = CheckoutRequest.objects.create(stay=self.stay)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(list(response.context['checkouts']), [checkout])
+        self.assertContains(response, 'GR-204')
+        self.assertContains(response, reverse(
+            'admin_checkout_review_bill',
+            args=[self.stay.booking_id, self.stay.pk, checkout.pk],
+        ))
+        self.assertContains(response, 'Balance due')
+
+    def test_admin_access_is_superuser_only(self):
+        anonymous = self.client.get(self.url)
+        self.assertRedirects(anonymous, f'{reverse("accounts:login")}?next={self.url}')
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_default_pending_listing_shows_order_details_and_snapshot_total(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['orders']), [self.order])
+        self.assertEqual(response.context['selected_status'], FoodOrder.Status.PENDING)
+        self.assertEqual(response.context['orders'][0].total, 750)
+        self.assertContains(response, 'guest-requests-customer@example.com')
+        self.assertContains(response, 'GR-204')
+        self.assertContains(response, 'Bay Noodles')
+        self.assertContains(response, '375.00')
+        self.assertContains(response, '750.00')
+
+    def test_all_status_filter_lists_orders_across_statuses(self):
+        accepted = FoodOrder.objects.create(stay=self.stay, status=FoodOrder.Status.ACCEPTED)
+        self.client.force_login(self.admin)
+
+        response = self.client.get(self.url, {'status': 'ALL'})
+
+        self.assertEqual(set(response.context['orders']), {self.order, accepted})
+
+    def test_valid_transition_uses_existing_workflow(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+            'status_filter': 'ALL', 'staff_note': 'Confirmed by kitchen',
+        })
+
+        self.assertRedirects(response, f'{self.url}?status=ALL')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.ACCEPTED)
+        self.assertEqual(self.order.processed_by, self.admin)
+        self.assertEqual(self.order.staff_note, 'Confirmed by kitchen')
+        self.assertIsNotNone(self.order.processed_at)
+
+    def test_invalid_transition_does_not_change_order(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.DELIVERED,
+        })
+
+        self.assertRedirects(response, self.url)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
+
+    def test_reviewed_checkout_folio_blocks_order_transition(self):
+        CheckoutRequest.objects.create(stay=self.stay, status=CheckoutRequest.Status.BILL_REVIEWED)
+        self.client.force_login(self.admin)
+
+        response = self.client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+        })
+
+        self.assertRedirects(response, self.url)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
+
+    def test_transition_form_is_csrf_protected(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+
+        response = client.post(self.url, {
+            'order_id': self.order.pk, 'new_status': FoodOrder.Status.ACCEPTED,
+        })
+
+        self.assertEqual(response.status_code, 403)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, FoodOrder.Status.PENDING)
 
 
 class AdminFoodListTests(TestCase):

@@ -46,7 +46,7 @@
     like today?
   </h2>
   <div class="guest-feature-grid">
-    <a class="guest-feature" href="{% url 'food_menu' %}"
+    <a class="guest-feature" href="{% url 'guest_food_order' %}?stay={{ active_stay.pk }}"
       ><img
         src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
         alt="A freshly prepared coastal meal"

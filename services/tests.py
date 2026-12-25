@@ -1,5 +1,6 @@
 from django.test import Client, TestCase
 from django.test import override_settings
+from django.utils import timezone
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from datetime import date
@@ -11,7 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
 from accounts.models import User
-from bookings.models import Booking, BookingService, Stay
+from bookings.models import Booking, BookingService, CheckoutRequest, Stay
 from rooms.models import Room
 from .models import Service, ServiceRequest
 
@@ -569,3 +570,132 @@ class ServiceModelTests(TestCase):
                 ServiceRequest.objects.create(
                     stay=stay, service=service, quantity=0, unit_price_snapshot='300.00',
                 )
+
+
+class GuestServiceRequestViewTests(TestCase):
+    def setUp(self):
+        self.url = reverse('guest_services')
+        self.customer = User.objects.create_user('guest-services@example.com', 'Customer-pass-92!')
+        self.other_customer = User.objects.create_user('other-services@example.com', 'Customer-pass-92!')
+        self.staff = User.objects.create_user(
+            'service-staff@example.com', 'Staff-pass-92!', role=User.Role.ADMIN,
+        )
+        self.check_in_staff = User.objects.create_superuser(
+            'service-checkin@example.com', 'Admin-pass-92!',
+        )
+        self.service = Service.objects.create(name='Harbor Laundry', price='240.00')
+        self.unavailable_service = Service.objects.create(
+            name='Paused Spa', price='900.00', is_available=False,
+        )
+        self.stay = self.make_stay(self.customer, 'GS-101', 1)
+        self.foreign_stay = self.make_stay(self.other_customer, 'GS-102', 5)
+
+    def make_stay(self, customer, room_number, start_day):
+        room = Room.objects.create(room_number=room_number, nightly_rate='250.00', capacity=2)
+        booking = Booking.objects.create(
+            customer=customer, room=room, check_in=date(2027, 5, start_day),
+            check_out=date(2027, 5, start_day + 2), guest_count=1,
+            nightly_rate_snapshot='250.00', status=Booking.Status.CONFIRMED,
+        )
+        now = timezone.now()
+        return Stay.objects.create(
+            booking=booking, segment_start_date=booking.check_in,
+            segment_end_date=booking.check_out, status=Stay.Status.CHECKED_IN,
+            actual_check_in_at=now, checked_in_by=self.check_in_staff,
+            identity_verified_at=now, identity_verified_by=self.check_in_staff,
+            identity_verification_method='Government ID',
+        )
+
+    def post_request(self, stay=None, **extra):
+        return self.client.post(self.url, {
+            'stay': (stay or self.stay).pk,
+            'service_id': self.service.pk,
+            'quantity': '2',
+            'guest_note': 'Please collect after lunch',
+            **extra,
+        })
+
+    def test_guest_services_requires_customer_with_eligible_stay(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+        self.client.force_login(self.customer)
+        no_stay_customer = User.objects.create_user('no-stay-services@example.com', 'Customer-pass-92!')
+        self.client.force_login(no_stay_customer)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_customer_submission_uses_existing_workflow_and_price_snapshot(self):
+        self.client.force_login(self.customer)
+
+        response = self.post_request()
+
+        self.assertRedirects(response, f'{self.url}?stay={self.stay.pk}')
+        service_request = ServiceRequest.objects.get(stay=self.stay)
+        self.assertEqual(service_request.service, self.service)
+        self.assertEqual(service_request.quantity, 2)
+        self.assertEqual(str(service_request.unit_price_snapshot), '240.00')
+        self.assertEqual(service_request.guest_note, 'Please collect after lunch')
+
+    def test_submission_cannot_use_another_customers_stay(self):
+        self.client.force_login(self.customer)
+
+        response = self.post_request(stay=self.foreign_stay)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ServiceRequest.objects.exists())
+
+    def test_positive_quantity_and_available_service_are_validated(self):
+        self.client.force_login(self.customer)
+        for quantity in ('0', '-1', '2.5', 'abc'):
+            with self.subTest(quantity=quantity):
+                response = self.post_request(quantity=quantity)
+                self.assertEqual(response.status_code, 400)
+        response = self.post_request(service_id=self.unavailable_service.pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ServiceRequest.objects.exists())
+
+    def test_active_checkout_blocks_submission(self):
+        CheckoutRequest.objects.create(stay=self.stay)
+        self.client.force_login(self.customer)
+
+        response = self.post_request()
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ServiceRequest.objects.exists())
+
+    def test_history_is_scoped_to_selected_eligible_stay(self):
+        another_stay = self.make_stay(self.customer, 'GS-103', 9)
+        selected_request = ServiceRequest.objects.create(
+            stay=self.stay, service=self.service, quantity=1, unit_price_snapshot='200.00',
+        )
+        another_request = ServiceRequest.objects.create(
+            stay=another_stay, service=self.service, quantity=1, unit_price_snapshot='210.00',
+        )
+        foreign_request = ServiceRequest.objects.create(
+            stay=self.foreign_stay, service=self.service, quantity=1, unit_price_snapshot='220.00',
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': self.stay.pk})
+
+        self.assertEqual(list(response.context['service_requests']), [selected_request])
+        self.assertEqual(response.context['service_requests'][0].total, 200)
+        self.assertContains(response, 'Harbor Laundry')
+        self.assertContains(response, 'Requested')
+        self.assertNotIn(another_request, response.context['service_requests'])
+        self.assertNotIn(foreign_request, response.context['service_requests'])
+
+    def test_multiple_eligible_stays_can_be_selected(self):
+        another_stay = self.make_stay(self.customer, 'GS-104', 13)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': another_stay.pk})
+
+        self.assertEqual(response.context['active_stay'], another_stay)
+        self.assertContains(response, f'value="{self.stay.pk}"')
+        self.assertContains(response, f'value="{another_stay.pk}"')
+
+\r\n

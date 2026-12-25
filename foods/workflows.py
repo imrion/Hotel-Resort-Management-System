@@ -8,6 +8,25 @@ from bookings.models import Booking, CheckoutRequest, Stay
 from .models import Food, FoodOrder, FoodOrderItem
 
 
+FOOD_ORDER_STATUS_TRANSITIONS = {
+    FoodOrder.Status.PENDING: frozenset((
+        FoodOrder.Status.ACCEPTED,
+        FoodOrder.Status.REJECTED,
+        FoodOrder.Status.CANCELLED,
+    )),
+    FoodOrder.Status.ACCEPTED: frozenset((
+        FoodOrder.Status.PREPARING,
+        FoodOrder.Status.CANCELLED,
+    )),
+    FoodOrder.Status.PREPARING: frozenset((FoodOrder.Status.DELIVERED,)),
+}
+
+
+def available_food_order_transitions(current_status):
+    """Return the workflow's allowed next statuses for display in staff UI."""
+    return FOOD_ORDER_STATUS_TRANSITIONS.get(current_status, frozenset())
+
+
 def _require_staff_permission(user):
     if not user or not user.is_authenticated or not user.is_active or not user.is_staff:
         raise PermissionDenied('An active staff account is required.')
@@ -62,12 +81,7 @@ def process_food_order(*, order_id, staff_user, new_status, note=''):
     ).exists():
         raise ValidationError('The reviewed Booking folio is frozen until checkout is terminal.')
 
-    allowed = {
-        FoodOrder.Status.PENDING: {FoodOrder.Status.ACCEPTED, FoodOrder.Status.REJECTED, FoodOrder.Status.CANCELLED},
-        FoodOrder.Status.ACCEPTED: {FoodOrder.Status.PREPARING, FoodOrder.Status.CANCELLED},
-        FoodOrder.Status.PREPARING: {FoodOrder.Status.DELIVERED},
-    }
-    if new_status not in allowed.get(order.status, set()):
+    if new_status not in available_food_order_transitions(order.status):
         raise ValidationError(f'Invalid food order transition: {order.status} to {new_status}.')
     order.status = new_status
     order.staff_note = note

@@ -4,7 +4,7 @@
 {% block layout_css %}
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}" />
 {% block page_css %}{% endblock %}
-<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}" />
+<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}?v=guest-food-grid-cart" />
 <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
 {% endblock %}
 {% block shell %}
@@ -31,6 +31,6 @@
 </div>
 {% endblock %}
 {% block extra_js %}
-<script src="{% static 'js/guest-portal.js' %}" defer></script>
+<script src="{% static 'js/guest-portal.js' %}?v=guest-order-checkout-20261225" defer></script>
 {% block guest_extra_js %}{% endblock %}
 {% endblock %}

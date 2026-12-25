@@ -529,6 +529,18 @@ body.portal:not(.portal--admin)::before {
     url("https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=2200&q=88")
       center/cover no-repeat;
 }
+body.portal--food-order::before {
+  display: none;
+}
+body.portal--food-order {
+  background-color: #0b1420;
+  background-image:
+    radial-gradient(ellipse at 16% 8%, rgba(43, 111, 127, 0.22), transparent 36%),
+    radial-gradient(ellipse at 88% 28%, rgba(154, 113, 54, 0.12), transparent 30%),
+    repeating-linear-gradient(0deg, rgba(170, 210, 224, 0.035) 0, rgba(170, 210, 224, 0.035) 1px, transparent 1px, transparent 48px),
+    repeating-linear-gradient(90deg, rgba(170, 210, 224, 0.035) 0, rgba(170, 210, 224, 0.035) 1px, transparent 1px, transparent 48px);
+  background-attachment: fixed;
+}
 .portal .admin {
   position: relative;
   z-index: 1;
