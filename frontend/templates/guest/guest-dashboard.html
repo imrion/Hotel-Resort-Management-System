@@ -73,6 +73,9 @@
       <p class="checkout-request-status" role="status" aria-live="polite">
         Check-out request: {{ active_checkout_request.get_status_display }} · {{ active_checkout_request.requested_at|date:"M j, Y g:i A" }}
       </p>
+      {% if active_checkout_request.inspection_notes %}
+      <p><strong>Room inspection update:</strong> {{ active_checkout_request.inspection_notes|linebreaksbr }}</p>
+      {% endif %}
     {% else %}
       <form method="post" action="{% url 'guest_checkout_request' active_stay.pk %}">
         {% csrf_token %}

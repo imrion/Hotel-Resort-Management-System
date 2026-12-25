@@ -131,6 +131,18 @@ class GuestDashboardAccessTests(TestCase):
         self.assertContains(response, 'Food order')
         self.assertContains(response, 'Extra towels')
 
+    def test_dashboard_displays_checkout_inspection_update(self):
+        stay = self.make_stay(self.customer)
+        CheckoutRequest.objects.create(
+            stay=stay, status=CheckoutRequest.Status.ROOM_INSPECTED,
+            inspection_notes='Room inspection completed.',
+        )
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url, {'stay': stay.pk})
+
+        self.assertContains(response, 'Room inspection completed.')
+
     def test_checkout_request_is_created_once_and_stay_remains_checked_in(self):
         stay = self.make_stay(self.customer)
         self.client.force_login(self.customer)
