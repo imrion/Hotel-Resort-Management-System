@@ -46,26 +46,15 @@
     like today?
   </h2>
   <div class="guest-feature-grid">
-    <a class="guest-feature" href="{% url 'guest_food_order' as guest_food_order_url %}{{ guest_food_order_url }}"
+    <a class="guest-feature" href="{% url 'food_menu' %}"
       ><img
         src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
         alt="A freshly prepared coastal meal"
       /><span class="guest-feature__copy"
         ><strong>Food &amp; Drinks</strong
-        ><span>Explore the menu and order a meal for your stay.</span
+        ><span>Explore the food and drinks menu.</span
         ><span class="btn btn--primary btn--sm"
-          >Order food <span aria-hidden="true">→</span></span
-        ></span
-      ></a
-    ><a class="guest-feature" href="{% url 'guest_services' as guest_services_url %}{{ guest_services_url }}"
-      ><img
-        src="https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&amp;fit=crop&amp;w=900&amp;q=82"
-        alt="A calm spa treatment room"
-      /><span class="guest-feature__copy"
-        ><strong>Resort Services</strong
-        ><span>Discover services available during your stay.</span
-        ><span class="btn btn--primary btn--sm"
-          >Explore services <span aria-hidden="true">→</span></span
+          >Browse menu <span aria-hidden="true">→</span></span
         ></span
       ></a
     >

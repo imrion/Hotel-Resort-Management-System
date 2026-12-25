@@ -76,6 +76,18 @@ class GuestDashboardAccessTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
+    def test_dashboard_food_cta_uses_public_menu_and_hides_unavailable_services_cta(self):
+        self.make_stay(self.customer)
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, f'href="{reverse("food_menu")}"')
+        self.assertContains(response, 'Browse menu')
+        self.assertNotContains(response, 'guest_food_order')
+        self.assertNotContains(response, 'guest_services')
+        self.assertNotContains(response, 'Resort Services')
+
     def test_non_customer_is_denied(self):
         stay = self.make_stay(self.admin)
         self.client.force_login(self.admin)
