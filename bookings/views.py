@@ -58,6 +58,7 @@ class GuestDashboardView(LoginRequiredMixin, View):
         )
         if not stays:
             raise PermissionDenied
+        booking_folio = calculate_booking_folio(active_stay.booking)
         food_orders = FoodOrder.objects.filter(stay=active_stay)
         service_requests = ServiceRequest.objects.filter(stay=active_stay).select_related('service')
         checkout_requests = CheckoutRequest.objects.filter(stay=active_stay)
@@ -91,6 +92,7 @@ class GuestDashboardView(LoginRequiredMixin, View):
         return render(request, self.template_name, {
             'active_stay': active_stay,
             'active_stays': stays,
+            'booking_folio': booking_folio,
             'recent_order': recent_order,
             'pending_service_count': service_requests.filter(
                 status=ServiceRequest.Status.REQUESTED,

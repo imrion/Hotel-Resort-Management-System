@@ -61,6 +61,13 @@ class GuestDashboardAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['active_stay'], eligible)
         self.assertEqual(response.context['active_stays'], [eligible])
+        self.assertIn('gross_total', response.context['booking_folio'])
+        self.assertIn('net_paid_total', response.context['booking_folio'])
+        self.assertIn('balance_due', response.context['booking_folio'])
+        self.assertContains(response, 'Booking Total')
+        self.assertContains(response, 'Gross Total: BDT 8400.00')
+        self.assertContains(response, 'Net paid: BDT 0.00')
+        self.assertContains(response, 'Balance due: BDT 8400.00')
         self.assertContains(response, self.customer.email)
         self.assertContains(response, 'DASH-101')
 

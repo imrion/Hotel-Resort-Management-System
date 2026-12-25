@@ -23,11 +23,9 @@
   </article>
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">▤</span
-    ><span class="stat__label">Total bill</span
-    ><strong class="stat__value">—</strong
-    ><a class="stat__note" href="{% url 'bill_detail' as bill_detail_url %}{{ bill_detail_url }}"
-      >View current folio →</a
-    >
+    ><span class="stat__label">Booking Total</span
+    ><strong class="stat__value">Gross Total: BDT {{ booking_folio.gross_total|floatformat:2 }}</strong
+    ><span class="stat__note">Net paid: BDT {{ booking_folio.net_paid_total|floatformat:2 }} · Balance due: BDT {{ booking_folio.balance_due|floatformat:2 }}</span>
   </article>
   <article class="card stat guest-stat">
     <span class="guest-stat__icon" aria-hidden="true">♨</span
