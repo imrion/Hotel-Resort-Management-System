@@ -17,6 +17,8 @@ from accounts.models import User
 from bookings.workflows import guest_checked_in_stays
 from bookings.models import CheckoutRequest
 from payments.billing import calculate_booking_folio
+from services.models import ServiceRequest
+from services.workflows import available_service_request_transitions, process_service_request
 
 from .forms import AdminFoodForm, AdminFoodListFilterForm
 from .models import Food, FoodOrder
@@ -146,6 +148,21 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
     template_name = 'admin/admin-guest-requests.html'
 
     def get(self, request):
+        service_status = request.GET.get('service_status', ServiceRequest.Status.REQUESTED)
+        if service_status != 'ALL' and service_status not in ServiceRequest.Status.values:
+            service_status = ServiceRequest.Status.REQUESTED
+        service_requests = ServiceRequest.objects.select_related(
+            'service', 'stay__booking__customer', 'stay__booking__room',
+        )
+        if service_status != 'ALL':
+            service_requests = service_requests.filter(status=service_status)
+        service_requests = list(service_requests)
+        for service_request in service_requests:
+            service_request.total = service_request.unit_price_snapshot * service_request.quantity
+            available = available_service_request_transitions(service_request.status)
+            service_request.available_transitions = [
+                (value, label) for value, label in ServiceRequest.Status.choices if value in available
+            ]
         checkouts = list(CheckoutRequest.objects.select_related(
             'stay__booking__customer', 'stay__booking__room',
         ).filter(status__in=CheckoutRequest.ACTIVE_STATUSES))
@@ -192,6 +209,9 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
             ]
 
         return render(request, self.template_name, {
+            'service_requests': service_requests,
+            'service_status': service_status,
+            'service_status_choices': ServiceRequest.Status.choices,
             'checkouts': checkouts,
             'completed_checkouts': completed_checkouts,
             'orders': orders,
@@ -205,6 +225,8 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
         })
 
     def post(self, request):
+        if request.POST.get('request_type') == 'service':
+            return self.process_service(request)
         order_id = request.POST.get('order_id', '')
         if not order_id.isascii() or not order_id.isdecimal() or len(order_id) > 19:
             raise Http404('Food order not found')
@@ -241,6 +263,43 @@ class AdminGuestRequestsView(SuperuserRequiredMixin, View):
             params.append(f'q={urlencode({"q": query})[2:]}')
         url = reverse('admin_guest_requests')
         return redirect(f'{url}?{"&".join(params)}' if params else url)
+
+    def process_service(self, request):
+        request_id = request.POST.get('service_request_id', '')
+        if not request_id.isascii() or not request_id.isdecimal() or len(request_id) > 19:
+            raise Http404('Service request not found')
+        request_pk = int(request_id)
+        if not 0 < request_pk <= 2**63 - 1:
+            raise Http404('Service request not found')
+
+        try:
+            service_request = process_service_request(
+                request_id=request_pk,
+                staff_user=request.user,
+                new_status=request.POST.get('new_status', ''),
+                note=request.POST.get('staff_note', '').strip(),
+            )
+        except ServiceRequest.DoesNotExist as exc:
+            raise Http404('Service request not found') from exc
+        except ValidationError as exc:
+            messages.error(request, exc.messages[0])
+        else:
+            messages.success(
+                request, f'Service request #{service_request.pk} updated to {service_request.get_status_display()}.',
+            )
+
+        params = {}
+        service_status = request.POST.get('service_status', '')
+        food_status = request.POST.get('status_filter', '')
+        if service_status == 'ALL' or service_status in ServiceRequest.Status.values:
+            params['service_status'] = service_status
+        if food_status == 'ALL' or food_status in FoodOrder.Status.values:
+            params['status'] = food_status
+        query = request.POST.get('q', '').strip()[:100]
+        if query:
+            params['q'] = query
+        url = reverse('admin_guest_requests')
+        return redirect(f'{url}?{urlencode(params)}' if params else url)
 
 
 class AdminFoodListView(SuperuserRequiredMixin, View):

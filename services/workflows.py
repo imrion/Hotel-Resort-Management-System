@@ -8,6 +8,17 @@ from bookings.models import Booking, CheckoutRequest, Stay
 from .models import Service, ServiceRequest
 
 
+SERVICE_REQUEST_TRANSITIONS = {
+    ServiceRequest.Status.REQUESTED: frozenset((ServiceRequest.Status.APPROVED, ServiceRequest.Status.REJECTED)),
+    ServiceRequest.Status.APPROVED: frozenset((ServiceRequest.Status.IN_PROGRESS, ServiceRequest.Status.COMPLETED)),
+    ServiceRequest.Status.IN_PROGRESS: frozenset((ServiceRequest.Status.COMPLETED,)),
+}
+
+
+def available_service_request_transitions(current_status):
+    return SERVICE_REQUEST_TRANSITIONS.get(current_status, frozenset())
+
+
 def _require_staff_permission(user):
     if not user or not user.is_authenticated or not user.is_active or not user.is_staff:
         raise PermissionDenied('An active staff account is required.')
@@ -56,14 +67,7 @@ def process_service_request(*, request_id, staff_user, new_status, note=''):
     ).exists():
         raise ValidationError('The reviewed Booking folio is frozen until checkout is terminal.')
 
-    allowed = {
-        ServiceRequest.Status.REQUESTED: {ServiceRequest.Status.APPROVED, ServiceRequest.Status.REJECTED},
-        ServiceRequest.Status.APPROVED: {
-            ServiceRequest.Status.IN_PROGRESS, ServiceRequest.Status.COMPLETED,
-        },
-        ServiceRequest.Status.IN_PROGRESS: {ServiceRequest.Status.COMPLETED},
-    }
-    if new_status not in allowed.get(request.status, set()):
+    if new_status not in available_service_request_transitions(request.status):
         raise ValidationError(f'Invalid service request transition: {request.status} to {new_status}.')
     request.status = new_status
     request.staff_note = note
