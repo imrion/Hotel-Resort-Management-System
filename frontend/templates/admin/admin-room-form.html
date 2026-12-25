@@ -1,18 +1,18 @@
 {% extends "base/admin_base.html" %}
 {% load static %}
-{% block title %}Add room | Saltwind Resort{% endblock %}
+{% block title %}{% if is_edit %}Edit room{% else %}Add room{% endif %} | Saltwind Resort{% endblock %}
 {% block content %}
 <nav aria-label="Breadcrumb">
   <ol class="breadcrumb">
     <li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
     <li><a href="{% url 'admin_room_list' %}">Rooms</a></li>
-    <li aria-current="page">Add room</li>
+    <li aria-current="page">{% if is_edit %}Edit room{% else %}Add room{% endif %}</li>
   </ol>
 </nav>
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
-    <h1>Add room</h1>
+    <h1>{% if is_edit %}Edit room{% else %}Add room{% endif %}</h1>
   </div>
 </div>
 <form class="card" method="post" enctype="multipart/form-data" data-validate>
@@ -59,13 +59,24 @@
     </div>
     <div class="field full">
       <label for="image">Photo</label>
+      {% if is_edit %}
+      {% if room.image %}
+      <p class="field__hint">Current image</p>
+      <img src="{{ room.image.url }}" alt="Current image for room {{ room.room_number }}" style="display:block; max-width:240px; max-height:160px; margin-bottom:12px;" />
+      {% elif room.image_url %}
+      <p class="field__hint">Current image</p>
+      <img src="{{ room.image_url }}" alt="Current image for room {{ room.room_number }}" style="display:block; max-width:240px; max-height:160px; margin-bottom:12px;" />
+      {% else %}
+      <p class="field__hint">No image currently uploaded.</p>
+      {% endif %}
+      {% endif %}
       {{ form.image }}
-      <p class="field__hint">Choose an image file for this room.</p>
+      <p class="field__hint">{% if is_edit %}Choose a new image to replace the current one.{% else %}Choose an image file for this room.{% endif %}</p>
       <p class="field__error" data-error-for="image" role="alert">{{ form.image.errors|first }}</p>
     </div>
   </div>
   <div class="form-actions">
-    <button class="btn btn--primary" type="submit">Add room</button>
+    <button class="btn btn--primary" type="submit">{% if is_edit %}Save changes{% else %}Add room{% endif %}</button>
     <a class="btn btn--ghost" href="{% url 'admin_room_list' %}">Cancel</a>
   </div>
 </form>

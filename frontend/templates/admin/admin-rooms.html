@@ -10,7 +10,7 @@
   <a class="btn btn--primary" href="{% url 'admin_room_form' %}">Add room</a>
 </div>
 {% for message in messages %}
-<div class="alert alert--success" role="status">{{ message }}</div>
+<div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
 {% endfor %}
 <form class="toolbar" method="get" action="{% url 'admin_room_list' %}">
   <input
@@ -62,8 +62,8 @@
         </td>
         <td>
           <div class="actions">
-            <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Edit</button>
-            <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Delete</button>
+            <a class="btn btn--ghost btn--sm" href="{% url 'admin_room_edit' room.pk %}">Edit</a>
+            <button class="btn btn--danger btn--sm" type="button" data-modal-open="del-modal" data-record-id="{{ room.pk }}" data-confirm-text="Permanently delete room {{ room.room_number }}? This cannot be undone.">Delete</button>
           </div>
         </td>
       </tr>
@@ -75,4 +75,23 @@
   <h3>No rooms found</h3>
   <p class="muted">Change the search or status filter to see rooms.</p>
 </div>
+<div class="modal" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-modal-title" hidden>
+  <div class="modal__box">
+    <h2 id="del-modal-title">Delete room?</h2>
+    <p data-modal-text>This room will be permanently deleted if it has no booking history. Rooms with booking history cannot be deleted.</p>
+    <form method="post" action="{% url 'admin_room_delete' %}">
+      {% csrf_token %}
+      <input type="hidden" name="record_id" value="" />
+      <input type="hidden" name="q" value="{{ filter_form.q.value|default_if_none:'' }}" />
+      <input type="hidden" name="status" value="{{ filter_form.status.value|default_if_none:'' }}" />
+      <div class="modal__actions">
+        <button class="btn btn--ghost" type="button" data-modal-close>Cancel</button>
+        <button class="btn btn--danger" type="submit">Confirm Delete</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/interactions.js' %}" defer></script>
 {% endblock %}

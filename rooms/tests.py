@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.db import IntegrityError, transaction
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -120,6 +120,137 @@ class AdminRoomListTests(TestCase):
         self.assertContains(response, 'value="no matching room"')
 
 
+class AdminRoomActionTests(TestCase):
+    def setUp(self):
+        self.superuser = User.objects.create_superuser('room-action-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('room-action-customer@example.com', 'Customer-pass-92!')
+        self.room = Room.objects.create(
+            room_number='A-701',
+            room_type='Ocean Suite',
+            nightly_rate='6400.00',
+            capacity=3,
+        )
+        self.delete_url = reverse('admin_room_delete')
+        self.deactivate_url = reverse('admin_room_deactivate', args=[self.room.pk])
+        self.list_url = reverse('admin_room_list')
+
+    def create_booking(self):
+        return Booking.objects.create(
+            customer=self.customer,
+            room=self.room,
+            check_in='2027-04-10',
+            check_out='2027-04-12',
+            guest_count=2,
+            nightly_rate_snapshot=self.room.nightly_rate,
+        )
+
+    def test_superuser_can_delete_unreferenced_room_with_post(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.delete_url, {'record_id': self.room.pk})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.assertFalse(Room.objects.filter(pk=self.room.pk).exists())
+        self.assertContains(self.client.get(self.list_url), 'Room A-701 was permanently deleted.')
+
+    def test_booking_history_blocks_permanent_delete_and_explains_deactivation(self):
+        booking = self.create_booking()
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.delete_url, {
+            'record_id': self.room.pk,
+            'q': 'A-701',
+            'status': Room.OperationalStatus.ACTIVE,
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], f'{self.list_url}?q=A-701&status=ACTIVE')
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.operational_status, Room.OperationalStatus.ACTIVE)
+        self.assertEqual(booking.room_id, self.room.pk)
+        filtered_response = self.client.get(response.headers['Location'])
+        self.assertContains(filtered_response, 'has booking history and cannot be deleted')
+        self.assertContains(filtered_response, 'Its booking records have been preserved.')
+        self.assertContains(filtered_response, 'value="A-701"')
+        self.assertContains(filtered_response, f'<option value="ACTIVE" selected>')
+
+    def test_superuser_can_deactivate_room_with_booking_history(self):
+        booking = self.create_booking()
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.deactivate_url, {
+            'q': 'A-701',
+            'status': Room.OperationalStatus.ACTIVE,
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], f'{self.list_url}?q=A-701&status=ACTIVE')
+        self.room.refresh_from_db()
+        booking.refresh_from_db()
+        self.assertEqual(self.room.operational_status, Room.OperationalStatus.INACTIVE)
+        self.assertEqual(booking.room_id, self.room.pk)
+        self.assertContains(self.client.get(self.list_url), 'Room A-701 was deactivated.')
+
+    def test_anonymous_user_is_redirected_and_non_superuser_is_forbidden(self):
+        for url in (self.delete_url, self.deactivate_url):
+            with self.subTest(url=url, user='anonymous'):
+                response = self.client.post(url, {'record_id': self.room.pk})
+                self.assertRedirects(response, f'{reverse("accounts:login")}?next={url}')
+
+        self.client.force_login(self.customer)
+        for url in (self.delete_url, self.deactivate_url):
+            with self.subTest(url=url, user='customer'):
+                response = self.client.post(url, {'record_id': self.room.pk})
+                self.assertEqual(response.status_code, 403)
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+
+    def test_get_request_cannot_delete_room(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.delete_url, {'record_id': self.room.pk})
+
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+
+    def test_delete_rejects_invalid_and_missing_room_ids(self):
+        self.client.force_login(self.superuser)
+
+        for room_id in ('not-an-id', '0', '999999', '9' * 5000):
+            with self.subTest(room_id=room_id):
+                response = self.client.post(self.delete_url, {'record_id': room_id})
+                self.assertEqual(response.status_code, 404)
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+        missing_deactivate_url = reverse('admin_room_deactivate', args=[999999])
+        self.assertEqual(self.client.post(missing_deactivate_url).status_code, 404)
+
+    def test_delete_form_uses_post_and_includes_csrf_token(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.list_url)
+
+        self.assertContains(response, f'action="{self.delete_url}"')
+        self.assertContains(response, 'id="del-modal"')
+        self.assertContains(response, 'data-modal-open="del-modal"')
+        self.assertContains(response, 'data-modal-close')
+        self.assertContains(response, 'Confirm Delete')
+        self.assertContains(response, 'Cancel')
+        self.assertContains(response, 'method="post"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, '/static/js/interactions.js')
+        self.assertNotContains(response, 'Deactivate')
+
+    def test_delete_rejects_post_without_csrf_token(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.delete_url, {'record_id': self.room.pk})
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Room.objects.filter(pk=self.room.pk).exists())
+
+
 class AdminRoomCreateTests(TestCase):
     def setUp(self):
         self.media_dir = self.enterContext(TemporaryDirectory())
@@ -210,6 +341,116 @@ class AdminRoomCreateTests(TestCase):
         room = Room.objects.get(room_number='A-501')
         self.assertTrue(room.image)
         self.assertTrue((Path(self.media_dir) / room.image.name).is_file())
+
+
+class AdminRoomEditTests(TestCase):
+    def setUp(self):
+        self.media_dir = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media_dir))
+        self.superuser = User.objects.create_superuser('room-edit-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('room-edit-customer@example.com', 'Customer-pass-92!')
+        self.room = Room.objects.create(
+            room_number='E-101',
+            room_type='Garden Suite',
+            nightly_rate='4200.00',
+            capacity=2,
+            operational_status=Room.OperationalStatus.ACTIVE,
+            included_meals='Breakfast',
+            description='Garden-facing room',
+        )
+        self.url = reverse('admin_room_edit', args=[self.room.pk])
+        self.list_url = reverse('admin_room_list')
+
+    @staticmethod
+    def make_image(name, color):
+        buffer = BytesIO()
+        Image.new('RGB', (2, 2), color).save(buffer, format='PNG')
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+    def edit_data(self, **overrides):
+        return {
+            'room_number': 'E-101',
+            'room_type': 'Ocean Suite',
+            'nightly_rate': '5100.00',
+            'capacity': '3',
+            'operational_status': Room.OperationalStatus.MAINTENANCE,
+            'included_meals': 'Breakfast and dinner',
+            'description': 'Updated ocean-facing room',
+            **overrides,
+        }
+
+    def test_superuser_can_open_edit_form_with_current_room_values(self):
+        self.room.image = self.make_image('existing.png', 'green')
+        self.room.save()
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-room-form.html')
+        self.assertContains(response, 'Edit room')
+        self.assertContains(response, self.room.image.url)
+        self.assertContains(response, 'value="Garden Suite"')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_non_superuser_receives_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.room_type, 'Garden Suite')
+
+    def test_update_changes_room_and_preserves_existing_image_when_no_replacement_is_sent(self):
+        self.room.image = self.make_image('existing.png', 'green')
+        self.room.save()
+        original_image = self.room.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers['Location'], self.list_url)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.room_type, 'Ocean Suite')
+        self.assertEqual(str(self.room.nightly_rate), '5100.00')
+        self.assertEqual(self.room.capacity, 3)
+        self.assertEqual(self.room.operational_status, Room.OperationalStatus.MAINTENANCE)
+        self.assertEqual(self.room.image.name, original_image)
+        self.assertContains(self.client.get(self.list_url), 'Room E-101 was updated successfully.')
+
+    def test_uploaded_replacement_image_is_saved(self):
+        self.room.image = self.make_image('existing.png', 'green')
+        self.room.save()
+        original_image = self.room.image.name
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(
+            self.url,
+            {**self.edit_data(), 'image': self.make_image('replacement.png', 'blue')},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.room.refresh_from_db()
+        self.assertNotEqual(self.room.image.name, original_image)
+        self.assertTrue((Path(self.media_dir) / self.room.image.name).is_file())
+
+    def test_invalid_update_does_not_change_room(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.edit_data(nightly_rate='-1', capacity='0'))
+
+        self.assertEqual(response.status_code, 400)
+        self.room.refresh_from_db()
+        self.assertEqual(self.room.room_type, 'Garden Suite')
+        self.assertEqual(str(self.room.nightly_rate), '4200.00')
+        self.assertEqual(self.room.capacity, 2)
 
 
 class RoomImageUploadTests(TestCase):

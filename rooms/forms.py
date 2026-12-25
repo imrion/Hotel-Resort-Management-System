@@ -12,7 +12,7 @@ class AdminRoomListFilterForm(forms.Form):
     )
 
 
-class AdminRoomCreateForm(forms.ModelForm):
+class AdminRoomForm(forms.ModelForm):
     class Meta:
         model = Room
         fields = (
