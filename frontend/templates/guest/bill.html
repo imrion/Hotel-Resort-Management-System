@@ -1,137 +1,63 @@
-{% extends "base/guest_base.html" %} {% load static %} {% block title %}Bill |
-Saltwind Resort{% endblock %} {% block page_css %}
-<link rel="stylesheet" href="{% static 'css/home.css' %}" />
-{% endblock %} {% block main_class %}{% endblock %} {% block main_attrs %}{%
-endblock %} {% block portal_title %}Bill{% endblock %} {% block content %}
+{% extends "base/guest_base.html" %}
+{% load static %}
+{% block title %}My Bill | Saltwind Resort{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/home.css' %}"/>{% endblock %}
+{% block portal_title %}My Bill{% endblock %}
+{% block content %}
 <div class="container section section--tight">
-  <nav aria-label="Breadcrumb">
-    <ol class="breadcrumb">
-      <li><a href="{% url 'home' %}">Home</a></li>
-      <li><a href="{% url 'my_bookings' %}">My bookings</a></li>
-      <li aria-current="page">
-        Bill #<span data-bill-booking-id>1042</span> · Stay #<span
-          data-bill-stay-id
-          >—</span
-        >
-      </li>
-    </ol>
-  </nav>
+  <nav aria-label="Breadcrumb"><ol class="breadcrumb">
+    <li><a href="{% url 'guest_dashboard' %}">Guest dashboard</a></li>
+    <li aria-current="page">Booking #{{ booking.pk }} · Stay #{{ active_stay.pk }}</li>
+  </ol></nav>
   <div class="page-head">
-    <div>
-      <h1>
-        Bill for booking #<span data-bill-booking-id>1042</span> · Stay #<span
-          data-bill-stay-id
-          >—</span
-        >
-      </h1>
-      <div class="row">
-        <span class="badge badge--confirmed">Booking confirmed</span
-        ><span class="badge badge--unpaid">Unpaid</span>
-      </div>
-    </div>
-    <div class="row">
-      <button class="btn btn--ghost" data-print>Print bill</button
-      ><span class="field__hint"
-        >Checkout is handled by resort staff; this preview cannot finalize
-        checkout.</span
-      >
-    </div>
+    <div><h1>Bill for booking #{{ booking.pk }} · Stay #{{ active_stay.pk }}</h1>
+    <div class="row"><span class="badge badge--confirmed">{{ booking.get_status_display }}</span>
+    <span class="badge">{{ booking.get_financial_status_display }}</span></div></div>
+    <button class="btn btn--ghost" type="button" data-print>Print bill</button>
   </div>
-  <div class="grid" data-split>
-    <div class="table-wrap">
-      <table data-preview-folio>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th class="num">Qty</th>
-            <th class="num">Unit price</th>
-            <th class="num">Amount</th>
-          </tr>
-        </thead>
-        <tbody data-folio-items>
-          <tr>
-            <td>Deluxe Sea View, per night</td>
-            <td class="num">2</td>
-            <td class="num">4,000</td>
-            <td class="num">8,000</td>
-          </tr>
-          <tr>
-            <td>Fresh Fruit Bowl</td>
-            <td class="num">1</td>
-            <td class="num">200</td>
-            <td class="num">200</td>
-          </tr>
-          <tr>
-            <td>Chicken Biryani</td>
-            <td class="num">1</td>
-            <td class="num">300</td>
-            <td class="num">300</td>
-          </tr>
-          <tr>
-            <td>Swimming pool access (per guest-day)</td>
-            <td class="num">1</td>
-            <td class="num">300</td>
-            <td class="num">300</td>
-          </tr>
-        </tbody>
-        <tfoot>
-          <tr>
-            <th colspan="3" class="num">Current folio total (BDT)</th>
-            <th class="num" data-folio-total>8,800</th>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-    <aside class="card">
-      <h2>Stay details</h2>
-      <dl class="summary">
-        <dt>Room</dt>
-        <dd data-folio-room>Deluxe Sea View (204)</dd>
-        <dt>Check-in</dt>
-        <dd data-folio-checkin>10 Dec 2026</dd>
-        <dt>Check-out</dt>
-        <dd data-folio-checkout>12 Dec 2026</dd>
-        <dt>Guests</dt>
-        <dd data-folio-guests>2</dd>
-        <dt>Meals</dt>
-        <dd>Breakfast included in room rate</dd>
-      </dl>
-    </aside>
+  {% if active_stays|length > 1 %}
+  <form method="get" class="portal-panel">
+    <label for="bill-stay">Select Stay</label>
+    <select name="stay" id="bill-stay">
+      {% for stay in active_stays %}<option value="{{ stay.pk }}"{% if stay.pk == active_stay.pk %} selected{% endif %}>Stay #{{ stay.pk }} · Room {{ stay.booking.room.room_number }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn--ghost">View bill</button>
+  </form>
+  {% endif %}
+  <p class="muted">Booking-level folio. Totals may include charges and payments across multiple Stays of this Booking.</p>
+  <div class="grid">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead>
+      <tbody>{% for line in charge_lines %}<tr>
+        <td>{{ line.name }}</td><td class="num">{{ line.quantity }}</td>
+        <td class="num">{{ line.unit_price|floatformat:2 }}</td><td class="num">{{ line.amount|floatformat:2 }}</td>
+      </tr>{% endfor %}</tbody>
+      <tfoot><tr><th colspan="3" class="num">Booking total (BDT)</th><th class="num">{{ folio.gross_total|floatformat:2 }}</th></tr></tfoot>
+    </table></div>
+    <aside class="card"><h2>Stay details</h2><dl class="summary">
+      <dt>Room</dt><dd>{{ booking.room.room_number }}</dd>
+      <dt>Check-in</dt><dd>{{ active_stay.segment_start_date }}</dd>
+      <dt>Check-out</dt><dd>{{ active_stay.segment_end_date }}</dd>
+      <dt>Guests</dt><dd>{{ booking.guest_count }}</dd>
+    </dl></aside>
   </div>
   <section class="grid grid--3 folio-balance" aria-label="Folio balance">
-    <article class="card">
-      <span class="stat__label">Total bill</span
-      ><strong data-folio-total-summary>BDT 8,800</strong>
-    </article>
-    <article class="card">
-      <span class="stat__label">Paid amount</span
-      ><strong data-folio-paid>BDT 0</strong>
-    </article>
-    <article class="card">
-      <span class="stat__label">Remaining balance</span
-      ><strong data-folio-balance>BDT 8,800</strong>
-    </article>
+    <article class="card"><span class="stat__label">Total bill</span><strong>BDT {{ folio.gross_total|floatformat:2 }}</strong></article>
+    <article class="card"><span class="stat__label">Net paid</span><strong>BDT {{ folio.net_paid_total|floatformat:2 }}</strong></article>
+    <article class="card"><span class="stat__label">Remaining balance</span><strong>BDT {{ folio.balance_due|floatformat:2 }}</strong></article>
   </section>
-  <section class="portal-panel" data-pending-requests>
-    <h2>Pending request estimates</h2>
-    <div class="empty-state" data-pending-requests-empty>
-      <h3>No pending guest requests</h3>
-      <p>
-        New food and service request estimates will appear here. They are not
-        added to this folio until processed by resort staff.
-      </p>
-    </div>
-    <div class="portal-grid" data-pending-requests-list></div>
+  <section class="portal-panel"><h2>Payment breakdown</h2><dl class="summary">
+    <dt>Verified payments</dt><dd>BDT {{ folio.verified_payments|floatformat:2 }}</dd>
+    <dt>Verified refunds</dt><dd>BDT {{ folio.verified_refunds|floatformat:2 }}</dd>
+    {% if folio.credit_balance %}<dt>Credit balance</dt><dd>BDT {{ folio.credit_balance|floatformat:2 }}</dd>{% endif %}
+  </dl></section>
+  <section class="portal-panel"><h2>Payment history</h2>
+    {% for entry in transactions %}<article class="card">
+      <strong>Transaction #{{ entry.pk }} · {{ entry.get_status_display }}</strong>
+      <p>{{ entry.get_transaction_type_display }} · {{ entry.get_method_display }} · BDT {{ entry.amount|floatformat:2 }} · {{ entry.submitted_at|date:"d M Y" }}</p>
+    </article>{% empty %}<p class="muted">No payments recorded.</p>{% endfor %}
   </section>
-  <section class="portal-panel">
-    <h2>Payment history</h2>
-    <div class="empty-state" data-payment-history>
-      <h3>No payments recorded</h3>
-      <p>This preview does not process or record payments.</p>
-    </div>
-  </section>
+  <p class="muted">Pending food and service requests are excluded until billable.</p>
 </div>
-{% endblock %} {% block guest_extra_js %}
-<script src="{% static 'js/interactions.js' %}" defer></script>
-<script src="{% static 'js/forms.js' %}" defer></script>
 {% endblock %}
+{% block guest_extra_js %}<script src="{% static 'js/interactions.js' %}" defer></script>{% endblock %}
