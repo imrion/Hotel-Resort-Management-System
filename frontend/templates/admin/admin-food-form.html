@@ -1,64 +1,75 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title %}Food
-item details | Saltwind Resort{% endblock %} {% block content %}
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}{% if is_edit %}Edit food item{% else %}Add food item{% endif %} | Saltwind Resort{% endblock %}
+{% block content %}
 <nav aria-label="Breadcrumb">
   <ol class="breadcrumb">
     <li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li>
     <li><a href="{% url 'admin_food_list' %}">Food menu</a></li>
-    <li aria-current="page">Food item details</li>
+    <li aria-current="page">{% if is_edit %}Edit food item{% else %}Add food item{% endif %}</li>
   </ol>
 </nav>
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
-    <h1>Food item details</h1>
+    <h1>{% if is_edit %}Edit food item{% else %}Add food item{% endif %}</h1>
   </div>
 </div>
 <form class="card" method="post" enctype="multipart/form-data" data-validate>
   {% csrf_token %}
+  {% if form.non_field_errors %}
+  <div class="alert alert--error" role="alert">{{ form.non_field_errors }}</div>
+  {% endif %}
   <div class="form-grid">
     <div class="field">
-      <label for="food_name">Dish name</label
-      ><input id="food_name" name="food_name" type="text" required />
-      <p class="field__error" data-error-for="food_name" role="alert"></p>
+      <label for="name">Dish name</label>
+      {{ form.name }}
+      <p class="field__error" data-error-for="name" role="alert">{{ form.name.errors|first }}</p>
     </div>
     <div class="field">
-      <label for="image">Image</label
-      ><input id="image" name="image" type="file" accept="image/*" required />
-      <p class="field__error" data-error-for="image" role="alert"></p>
+      <label for="category">Category</label>
+      {{ form.category }}
+      <p class="field__error" data-error-for="category" role="alert">{{ form.category.errors|first }}</p>
     </div>
     <div class="field">
-      <label for="price">Price (BDT)</label
-      ><input id="price" name="price" type="number" required min="0" step="1" />
-      <p class="field__error" data-error-for="price" role="alert"></p>
+      <label for="price">Price (BDT)</label>
+      {{ form.price }}
+      <p class="field__error" data-error-for="price" role="alert">{{ form.price.errors|first }}</p>
+    </div>
+    <div class="field">
+      <label for="image">Image</label>
+      {% if is_edit %}
+      {% if food.image %}
+      <p class="field__hint">Current image</p>
+      <img src="{{ food.image.url }}" alt="Current image for {{ food.name }}" style="display:block; max-width:240px; max-height:160px; margin-bottom:12px;" />
+      {% else %}
+      <p class="field__hint">No image currently uploaded.</p>
+      {% endif %}
+      {% endif %}
+      {{ form.image }}
+      <p class="field__hint">{% if is_edit %}Optional. Choose a new image to replace the current one.{% else %}Optional. Choose an image for this food item.{% endif %}</p>
+      <p class="field__error" data-error-for="image" role="alert">{{ form.image.errors|first }}</p>
     </div>
     <div class="field full">
-      <label for="description">Description</label
-      ><textarea
-        id="description"
-        name="description"
-        rows="4"
-        required
-      ></textarea>
-      <p class="field__error" data-error-for="description" role="alert"></p>
+      <label for="description">Description</label>
+      {{ form.description }}
+      <p class="field__error" data-error-for="description" role="alert">{{ form.description.errors|first }}</p>
     </div>
     <div class="field full">
-      <label class="check" for="availability"
-        ><input
-          type="checkbox"
-          id="availability"
-          name="availability"
-          checked
-        />Available to guests</label
-      >
+      <label class="check" for="is_available">
+        {{ form.is_available }}Available to guests
+      </label>
+      <p class="field__error" data-error-for="is_available" role="alert">{{ form.is_available.errors|first }}</p>
     </div>
   </div>
   <div class="form-actions">
-    <button class="btn btn--primary" type="submit">Save changes</button
-    ><a class="btn btn--ghost" href="{% url 'admin_food_list' %}">Cancel</a>
+    <button class="btn btn--primary" type="submit">{% if is_edit %}Save changes{% else %}Add food item{% endif %}</button>
+    <a class="btn btn--ghost" href="{% url 'admin_food_list' %}">Cancel</a>
   </div>
 </form>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+{% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
-<script src="{% static 'js/charts.js' %}" defer></script>
+<script src="{% static 'rooms/room-image-preview.js' %}" defer></script>
 {% endblock %}
