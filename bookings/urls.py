@@ -13,10 +13,16 @@ from .views import (
     AdminCheckoutReviewBillView,
     AdminCheckoutVerifyPaymentView,
     GuestDashboardView,
+    GuestCheckoutRequestView,
 )
 
 urlpatterns = [
     path('guest/dashboard/', GuestDashboardView.as_view(), name='guest_dashboard'),
+    path(
+        'guest/<int:stay_id>/checkout-request/',
+        GuestCheckoutRequestView.as_view(),
+        name='guest_checkout_request',
+    ),
     path('request/', BookingCreateView.as_view(), name='booking_create'),
     path('my/', CustomerBookingListView.as_view(), name='my_bookings'),
     path('admin/<int:booking_id>/confirm/', AdminBookingConfirmView.as_view(), name='admin_booking_confirm'),

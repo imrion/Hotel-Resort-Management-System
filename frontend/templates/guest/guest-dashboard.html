@@ -80,9 +80,16 @@
         active until checkout is confirmed by resort staff.
       </p>
     </div>
-    <button class="btn btn--primary" type="button" data-checkout-request>
-      Request check-out
-    </button>
+    {% if active_checkout_request %}
+      <p class="checkout-request-status" role="status" aria-live="polite">
+        Check-out request: {{ active_checkout_request.get_status_display }} · {{ active_checkout_request.requested_at|date:"M j, Y g:i A" }}
+      </p>
+    {% else %}
+      <form method="post" action="{% url 'guest_checkout_request' active_stay.pk %}">
+        {% csrf_token %}
+        <button class="btn btn--primary" type="submit">Request check-out</button>
+      </form>
+    {% endif %}
   </div>
   <div
     class="checkout-request-status"

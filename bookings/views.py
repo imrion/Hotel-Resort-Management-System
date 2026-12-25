@@ -37,6 +37,7 @@ from .workflows import (
     review_checkout_bill,
     verify_checkout_payment,
     guest_checked_in_stays,
+    create_checkout_request,
 )
 
 
@@ -62,6 +63,9 @@ class GuestDashboardView(LoginRequiredMixin, View):
         food_orders = FoodOrder.objects.filter(stay=active_stay)
         service_requests = ServiceRequest.objects.filter(stay=active_stay).select_related('service')
         checkout_requests = CheckoutRequest.objects.filter(stay=active_stay)
+        active_checkout_request = checkout_requests.filter(
+            status__in=CheckoutRequest.ACTIVE_STATUSES,
+        ).first()
         recent_order = food_orders.order_by('-created_at').first()
         latest_service_request = service_requests.order_by('-created_at').first()
         recent_activities = [
@@ -99,8 +103,30 @@ class GuestDashboardView(LoginRequiredMixin, View):
             ).count(),
             'latest_service_request': latest_service_request,
             'recent_activities': recent_activities[:8],
+            'active_checkout_request': active_checkout_request,
             'user': request.user,
         })
+
+
+class GuestCheckoutRequestView(LoginRequiredMixin, View):
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def post(self, request, stay_id):
+        active_stay = guest_checked_in_stays(request.user).filter(pk=stay_id).first()
+        if active_stay is None:
+            raise PermissionDenied
+        existing_request = CheckoutRequest.objects.filter(
+            stay=active_stay,
+            status__in=CheckoutRequest.ACTIVE_STATUSES,
+        ).first()
+        if existing_request is None:
+            create_checkout_request(stay_id=active_stay.pk, guest_user=request.user)
+        return redirect(f'{reverse("guest_dashboard")}?stay={active_stay.pk}')
 
 
 class BookingCreateView(LoginRequiredMixin, View):
