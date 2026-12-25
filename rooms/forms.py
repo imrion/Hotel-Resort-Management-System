@@ -4,6 +4,14 @@ from django.db.models.functions import Lower
 from .models import Room
 
 
+class AdminRoomListFilterForm(forms.Form):
+    q = forms.CharField(required=False, max_length=100)
+    status = forms.ChoiceField(
+        required=False,
+        choices=[('', 'All statuses'), *Room.OperationalStatus.choices],
+    )
+
+
 class RoomFilterForm(forms.Form):
     check_in = forms.DateField(required=False, input_formats=['%Y-%m-%d'])
     check_out = forms.DateField(required=False, input_formats=['%Y-%m-%d'])

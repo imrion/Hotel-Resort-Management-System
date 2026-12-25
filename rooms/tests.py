@@ -36,6 +36,90 @@ class RoomModelTests(TestCase):
                 Room.objects.create(room_number='A-101', room_type='Standard', nightly_rate='2500', capacity=2)
 
 
+class AdminRoomListTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_room_list')
+        self.superuser = User.objects.create_superuser('rooms-list-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('rooms-list-customer@example.com', 'Customer-pass-92!')
+
+    def create_room(self, room_number, status, **kwargs):
+        return Room.objects.create(
+            room_number=room_number,
+            room_type=kwargs.pop('room_type', 'Garden Suite'),
+            nightly_rate=kwargs.pop('nightly_rate', '3200.00'),
+            capacity=kwargs.pop('capacity', 2),
+            included_meals=kwargs.pop('included_meals', 'Breakfast'),
+            operational_status=status,
+            **kwargs,
+        )
+
+    def test_superuser_can_open_database_backed_room_list(self):
+        room = self.create_room('A-101', Room.OperationalStatus.ACTIVE)
+        self.create_room('B-202', Room.OperationalStatus.INACTIVE, room_type='Ocean Suite')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-rooms.html')
+        self.assertEqual(list(response.context['rooms']), list(Room.objects.all()))
+        for value in (room.room_number, room.room_type, '3200', '2', 'Breakfast', 'Active', 'Inactive'):
+            self.assertContains(response, value)
+        self.assertNotContains(response, 'Delete room 101?')
+        self.assertContains(response, 'aria-current="page">Rooms</a>')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=['testserver'])
+    def test_non_superuser_receives_custom_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'You do not have access to this page', status_code=403)
+
+    def test_database_search_matches_room_table_fields_and_preserves_query(self):
+        self.create_room('A-101', Room.OperationalStatus.ACTIVE, room_type='Garden Suite')
+        self.create_room('B-202', Room.OperationalStatus.MAINTENANCE, room_type='Ocean Suite')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'ocean'})
+
+        self.assertEqual([room.room_number for room in response.context['rooms']], ['B-202'])
+        self.assertContains(response, 'name="q"')
+        self.assertContains(response, 'value="ocean"')
+        self.assertNotContains(response, 'A-101')
+
+    def test_each_model_status_filter_preserves_selection(self):
+        for number, status in enumerate(Room.OperationalStatus.values, start=1):
+            self.create_room(f'R-{number}', status)
+        self.client.force_login(self.superuser)
+
+        for status in Room.OperationalStatus.values:
+            with self.subTest(status=status):
+                response = self.client.get(self.url, {'status': status})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    [room.operational_status for room in response.context['rooms']],
+                    [status],
+                )
+                self.assertContains(response, f'<option value="{status}" selected>')
+
+    def test_empty_search_results_show_empty_state(self):
+        self.create_room('A-101', Room.OperationalStatus.ACTIVE)
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'no matching room'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['rooms'])
+        self.assertContains(response, 'No rooms found')
+        self.assertContains(response, 'value="no matching room"')
+
+
 class RoomImageUploadTests(TestCase):
     def setUp(self):
         self.media_dir = self.enterContext(TemporaryDirectory())

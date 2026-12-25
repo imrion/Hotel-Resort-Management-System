@@ -1,12 +1,14 @@
 from django.core.paginator import EmptyPage, Paginator
-from django.db.models import Exists, OuterRef
+from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models.functions import Cast
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
 from django.views import View
 
 from bookings.availability import confirmed_overlaps
-from .forms import RoomFilterForm
+from core.permissions import SuperuserRequiredMixin
+from .forms import AdminRoomListFilterForm, RoomFilterForm
 from .models import Room
 
 
@@ -29,6 +31,37 @@ def filtered_rooms(filters):
         'capacity': ('-capacity', 'pk'),
     }
     return rooms.order_by(*ordering.get(filters.get('room_sort'), ('pk',)))
+
+
+class AdminRoomListView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-rooms.html'
+
+    def get(self, request):
+        filter_form = AdminRoomListFilterForm(request.GET)
+        rooms = Room.objects.all()
+        if filter_form.is_valid():
+            query = filter_form.cleaned_data['q'].strip()
+            status = filter_form.cleaned_data['status']
+            if query:
+                rooms = rooms.annotate(
+                    nightly_rate_text=Cast('nightly_rate', CharField()),
+                    capacity_text=Cast('capacity', CharField()),
+                ).filter(
+                    Q(room_number__icontains=query)
+                    | Q(room_type__icontains=query)
+                    | Q(included_meals__icontains=query)
+                    | Q(operational_status__icontains=query)
+                    | Q(nightly_rate_text__icontains=query)
+                    | Q(capacity_text__icontains=query)
+                )
+            if status:
+                rooms = rooms.filter(operational_status=status)
+        else:
+            rooms = rooms.none()
+        return render(request, self.template_name, {
+            'rooms': rooms,
+            'filter_form': filter_form,
+        })
 
 
 class RoomListView(View):
