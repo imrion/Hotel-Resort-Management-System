@@ -5,19 +5,27 @@
     <span class="eyebrow">Saltwind administration</span>
     <h1>Services</h1>
   </div>
-  <a class="btn btn--primary" href="{% url 'admin_service_form' %}"
-    >Add service</a
-  >
+  <button class="btn btn--primary" type="button" disabled aria-disabled="true">Add service</button>
 </div>
-<div class="toolbar">
+<form class="toolbar" method="get" action="{% url 'admin_service_list' %}">
   <input
     type="search"
+    name="q"
     placeholder="Search services"
     aria-label="Search services"
-    data-filter-table="svc-t"
+    value="{{ filter_form.q.value|default_if_none:'' }}"
   />
-</div>
-<div class="table-wrap">
+  <select name="availability" aria-label="Filter services by availability">
+    {% for value, label in filter_form.fields.availability.choices %}
+    <option value="{{ value }}"{% if filter_form.availability.value == value %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+</form>
+{% if filter_form.errors %}
+<div class="alert alert--error" role="alert">Please enter a valid search and availability filter.</div>
+{% endif %}
+<div class="table-wrap"{% if not services %} hidden{% endif %}>
   <table id="svc-t">
     <thead>
       <tr>
@@ -28,100 +36,27 @@
       </tr>
     </thead>
     <tbody>
+      {% for service in services %}
       <tr>
-        <td>Swimming pool access</td>
-        <td>300</td>
-        <td><span class="badge badge--paid">Available</span></td>
+        <td>{{ service.name }}</td>
+        <td class="num">{{ service.price|floatformat:'-2' }}</td>
+        <td>
+          {% if service.is_available %}<span class="badge badge--paid">Available</span>{% else %}<span class="badge badge--cancelled">Unavailable</span>{% endif %}
+        </td>
         <td>
           <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_service_form' %}?service_name=Swimming+pool+access&price=300&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Swimming pool access"
-              data-action="delete"
-              data-confirm-text="Delete Swimming pool access? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
+            <button class="btn btn--ghost btn--sm" type="button" disabled aria-disabled="true">Edit</button>
+            <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Delete</button>
           </div>
         </td>
       </tr>
-      <tr>
-        <td>Laundry</td>
-        <td>200</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_service_form' %}?service_name=Laundry&price=200&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Laundry"
-              data-action="delete"
-              data-confirm-text="Delete Laundry? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      <tr>
-        <td>Airport pickup</td>
-        <td>1,500</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_service_form' %}?service_name=Airport+pickup&price=1500&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Airport pickup"
-              data-action="delete"
-              data-confirm-text="Delete Airport pickup? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      <tr>
-        <td>Spa session</td>
-        <td>1,800</td>
-        <td><span class="badge badge--paid">Available</span></td>
-        <td>
-          <div class="actions">
-            <a
-              class="btn btn--ghost btn--sm"
-              href="{% url 'admin_service_form' %}?service_name=Spa+session&price=1800&availability=1"
-              >Edit</a
-            ><button
-              class="btn btn--danger btn--sm"
-              data-modal-open="del-modal"
-              data-record-id="Spa session"
-              data-action="delete"
-              data-confirm-text="Delete Spa session? This demo does not check linked bookings."
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
-<div class="empty-state" data-empty-for="svc-t" hidden>
+<div class="empty-state"{% if services %} hidden{% endif %}>
   <h3>No services found</h3>
-  <p class="muted">Change the search or add a new entry.</p>
+  <p class="muted">Change the search or availability filter to see services.</p>
 </div>
 {% endblock %} {% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>

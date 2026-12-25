@@ -1,11 +1,115 @@
 from django.test import TestCase
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from datetime import date
 
 from accounts.models import User
 from bookings.models import Booking, Stay
 from rooms.models import Room
 from .models import Service, ServiceRequest
+
+
+class AdminServiceListTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_service_list')
+        self.superuser = User.objects.create_superuser('service-list-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('service-list-customer@example.com', 'Customer-pass-92!')
+
+    def create_service(self, name, category='', description='', is_available=True, price='300.00'):
+        return Service.objects.create(
+            name=name,
+            category=category,
+            description=description,
+            price=price,
+            is_available=is_available,
+        )
+
+    def test_superuser_sees_database_services_and_active_sidebar_link(self):
+        service = self.create_service('Garden Spa', 'Wellness', 'A quiet coastal treatment')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-services.html')
+        self.assertEqual(list(response.context['services']), [service])
+        self.assertContains(response, 'Garden Spa')
+        self.assertContains(response, '300')
+        self.assertContains(response, f'href="{self.url}" aria-current="page">Services</a>')
+        self.assertNotContains(response, 'Swimming pool access')
+        self.assertContains(response, 'disabled aria-disabled="true">Add service</button>')
+        self.assertContains(response, 'disabled aria-disabled="true">Edit</button>')
+        self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+    def test_authenticated_non_superuser_receives_403(self):
+        self.client.force_login(self.customer)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_search_matches_name_category_and_description(self):
+        name_match = self.create_service('Coastal Transfer', 'Travel', 'Comfortable arrival')
+        category_match = self.create_service('Car service', 'Coastal travel', 'Private transfer')
+        description_match = self.create_service(
+            'Welcome ride', 'Transport', 'A scenic connection for airport visitors',
+        )
+        self.create_service('Laundry', 'Convenience', 'Fresh linens')
+        self.client.force_login(self.superuser)
+
+        for query, expected in (
+            ('Coastal Transfer', [name_match]),
+            ('Coastal travel', [category_match]),
+            ('scenic connection', [description_match]),
+        ):
+            with self.subTest(query=query):
+                response = self.client.get(self.url, {'q': query})
+                self.assertEqual(response.status_code, 200)
+                self.assertCountEqual(response.context['services'], expected)
+                self.assertContains(response, f'value="{query}"')
+
+    def test_available_and_unavailable_filters(self):
+        available = self.create_service('Open pool', is_available=True)
+        unavailable = self.create_service('Closed pool', is_available=False)
+        self.client.force_login(self.superuser)
+
+        for value, expected in (
+            ('available', [available]),
+            ('unavailable', [unavailable]),
+        ):
+            with self.subTest(availability=value):
+                response = self.client.get(self.url, {'availability': value})
+                self.assertEqual(response.status_code, 200)
+                self.assertCountEqual(response.context['services'], expected)
+                self.assertContains(response, f'<option value="{value}" selected>')
+
+    def test_combined_search_and_availability_filter(self):
+        available = self.create_service('Spa session', 'Wellness', is_available=True)
+        self.create_service('Spa session', 'Wellness', is_available=False)
+        self.create_service('Laundry', 'Wellness', is_available=True)
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'Spa', 'availability': 'available'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['services']), [available])
+        self.assertContains(response, 'value="Spa"')
+        self.assertContains(response, '<option value="available" selected>')
+
+    def test_empty_results_show_empty_state(self):
+        self.create_service('Laundry', 'Convenience')
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url, {'q': 'No matching service'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['services'].exists())
+        self.assertContains(response, 'No services found')
 
 
 class ServiceModelTests(TestCase):

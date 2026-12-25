@@ -13,7 +13,7 @@
   <h2>Manage</h2>
   {% if admin_room_list_url %}<a href="{{ admin_room_list_url }}" {% if request.resolver_match.url_name == 'admin_room_list' %}aria-current="page"{% endif %}>Rooms</a>{% endif %}
   {% if admin_food_list_url %}<a href="{{ admin_food_list_url }}" {% if request.resolver_match.url_name == 'admin_food_list' %}aria-current="page"{% endif %}>Food menu</a>{% endif %}
-  {% if admin_service_list_url %}<a href="{{ admin_service_list_url }}">Services</a>{% endif %}
+  {% if admin_service_list_url %}<a href="{{ admin_service_list_url }}" {% if request.resolver_match.url_name == 'admin_service_list' %}aria-current="page"{% endif %}>Services</a>{% endif %}
   {% endif %}
 
   {% url 'admin_booking_list' as admin_booking_list_url %}
