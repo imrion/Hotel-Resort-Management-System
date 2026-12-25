@@ -1,16 +1,31 @@
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import CharField, Q, Value
 from django.db.models.functions import Concat
 from django.db.models import Prefetch
+from django.db import transaction
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
+from urllib.parse import urlencode
 
 from core.permissions import SuperuserRequiredMixin
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
 
-from .forms import AdminBookingListFilterForm
-from .models import Booking, Stay
+from .forms import AdminBookingListFilterForm, AdminCheckoutInspectionForm, AdminStayCheckInForm
+from .models import Booking, CheckoutRequest, Stay
+from .workflows import (
+    complete_checkout,
+    confirm_booking,
+    create_stay_episode,
+    inspect_checkout_room,
+    physically_check_in,
+    reject_booking,
+    review_checkout_bill,
+    verify_checkout_payment,
+)
 
 
 class AdminBookingListView(SuperuserRequiredMixin, View):
@@ -84,6 +99,7 @@ class AdminBookingDetailView(SuperuserRequiredMixin, View):
                 'payment_transactions',
                 queryset=PaymentTransaction.objects.select_related('stay', 'verified_by', 'refund_of'),
             ),
+            Prefetch('stays__checkout_requests', queryset=CheckoutRequest.objects.all()),
         ).filter(pk=booking_id).first()
         if booking is None:
             raise Http404('Booking not found')
@@ -94,6 +110,12 @@ class AdminBookingDetailView(SuperuserRequiredMixin, View):
             if not any(stay.pk == requested_stay_id for stay in booking.stays.all()):
                 raise Http404('Stay not found for this Booking')
 
+        for stay in booking.stays.all():
+            stay.active_checkout_request = next((
+                checkout for checkout in stay.checkout_requests.all()
+                if checkout.status in CheckoutRequest.ACTIVE_STATUSES
+            ), None)
+
         folio = calculate_booking_folio(booking)
         return render(request, self.template_name, {
             'booking': booking,
@@ -103,3 +125,156 @@ class AdminBookingDetailView(SuperuserRequiredMixin, View):
             'service_charges': folio['booking_services'] + folio['stay_services'],
             'payment_transactions': booking.payment_transactions.all(),
         })
+
+
+class AdminBookingConfirmView(SuperuserRequiredMixin, View):
+    def post(self, request, booking_id):
+        try:
+            booking = confirm_booking(booking_id=booking_id, staff_user=request.user)
+        except Booking.DoesNotExist as exc:
+            raise Http404('Booking not found') from exc
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, f'Booking #{booking.pk} was confirmed successfully.')
+
+        detail_url = reverse('admin_booking_detail')
+        return redirect(f'{detail_url}?{urlencode({"booking": booking_id})}')
+
+
+class AdminBookingRejectView(SuperuserRequiredMixin, View):
+    def post(self, request, booking_id):
+        try:
+            booking = reject_booking(booking_id=booking_id, staff_user=request.user)
+        except Booking.DoesNotExist as exc:
+            raise Http404('Booking not found') from exc
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, f'Booking #{booking.pk} was rejected.')
+
+        detail_url = reverse('admin_booking_detail')
+        return redirect(f'{detail_url}?{urlencode({"booking": booking_id})}')
+
+
+def _normalized_name(value):
+    return ' '.join(value.split()).casefold()
+
+
+def _normalized_phone(value):
+    return ''.join(character for character in value if character.isdigit())
+
+
+class AdminBookingCheckInView(SuperuserRequiredMixin, View):
+    @transaction.atomic
+    def post(self, request, booking_id):
+        form = AdminStayCheckInForm(request.POST)
+        booking = Booking.objects.select_related('customer').filter(pk=booking_id).first()
+        if booking is None:
+            raise Http404('Booking not found')
+        if not form.is_valid():
+            messages.error(request, 'Please complete the guest, identity, and Booking verification fields.')
+            return redirect(f'{reverse("admin_booking_detail")}?{urlencode({"booking": booking_id})}')
+
+        if (
+            _normalized_name(form.cleaned_data['guest_name'])
+            != _normalized_name(booking.customer.get_full_name())
+            or not booking.customer.phone
+            or _normalized_phone(form.cleaned_data['guest_phone']) != _normalized_phone(booking.customer.phone)
+        ):
+            messages.error(request, 'Guest name and phone must match the Booking customer before check-in.')
+            stay_id = form.cleaned_data.get('stay_id')
+            params = {'booking': booking_id}
+            if stay_id:
+                params['stay'] = stay_id
+            return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+
+        try:
+            stay_id = form.cleaned_data.get('stay_id')
+            if stay_id:
+                if not Stay.objects.filter(pk=stay_id, booking_id=booking_id).exists():
+                    raise Http404('Stay not found for this Booking')
+            else:
+                stay = create_stay_episode(
+                    booking_id=booking_id,
+                    segment_start_date=booking.check_in,
+                    segment_end_date=booking.check_out,
+                    staff_user=request.user,
+                )
+                stay_id = stay.pk
+            physically_check_in(
+                stay_id=stay_id,
+                staff_user=request.user,
+                identity_verification_method=form.cleaned_data['identity_verification_method'].strip(),
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, f'Guest checked into Stay #{stay_id}.')
+
+        params = {'booking': booking_id}
+        if stay_id:
+            params['stay'] = stay_id
+        return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+
+
+class AdminCheckoutWorkflowView(SuperuserRequiredMixin, View):
+    workflow = None
+    success_text = 'Checkout step completed.'
+    form_class = None
+
+    def workflow_kwargs(self, form):
+        return {}
+
+    def post(self, request, booking_id, stay_id, checkout_request_id):
+        checkout = CheckoutRequest.objects.filter(
+            pk=checkout_request_id,
+            stay_id=stay_id,
+            stay__booking_id=booking_id,
+        ).first()
+        if checkout is None:
+            raise Http404('Checkout request not found for this Booking Stay')
+        form = self.form_class(request.POST) if self.form_class else None
+        if form is not None and not form.is_valid():
+            messages.error(request, 'Please provide a valid checkout inspection result.')
+            params = {'booking': booking_id, 'stay': stay_id}
+            return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+        try:
+            self.workflow(
+                checkout_request_id=checkout_request_id,
+                staff_user=request.user,
+                **(self.workflow_kwargs(form) if form else {}),
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, self.success_text.format(stay_id=stay_id))
+        params = {'booking': booking_id, 'stay': stay_id}
+        return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+
+
+class AdminCheckoutReviewBillView(AdminCheckoutWorkflowView):
+    workflow = staticmethod(review_checkout_bill)
+    success_text = 'Checkout bill review recorded for Stay #{stay_id}.'
+
+
+class AdminCheckoutVerifyPaymentView(AdminCheckoutWorkflowView):
+    workflow = staticmethod(verify_checkout_payment)
+    success_text = 'Checkout payment verified for Stay #{stay_id}.'
+
+
+class AdminCheckoutInspectRoomView(AdminCheckoutWorkflowView):
+    workflow = staticmethod(inspect_checkout_room)
+    success_text = 'Room inspection recorded for Stay #{stay_id}.'
+    form_class = AdminCheckoutInspectionForm
+
+    def workflow_kwargs(self, form):
+        return {
+            'passed': form.cleaned_data['result'] == CheckoutRequest.InspectionResult.PASSED,
+            'notes': form.cleaned_data['notes'],
+        }
+
+
+class AdminBookingCheckOutView(AdminCheckoutWorkflowView):
+    workflow = staticmethod(complete_checkout)
+    success_text = 'Checkout completed for Stay #{stay_id}.'

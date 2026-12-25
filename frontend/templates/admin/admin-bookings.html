@@ -77,8 +77,14 @@
             <div class="actions">
               <a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}">Review</a>
               {% if booking.status == 'PENDING' %}
-              <button class="btn btn--primary btn--sm" type="button" disabled aria-disabled="true">Approve</button>
-              <button class="btn btn--danger btn--sm" type="button" disabled aria-disabled="true">Reject</button>
+              <form method="post" action="{% url 'admin_booking_confirm' booking.pk %}">
+                {% csrf_token %}
+                <button class="btn btn--primary btn--sm" type="submit">Approve</button>
+              </form>
+              <form method="post" action="{% url 'admin_booking_reject' booking.pk %}">
+                {% csrf_token %}
+                <button class="btn btn--danger btn--sm" type="submit">Reject</button>
+              </form>
               {% endif %}
               {% for stay in booking.stays.all %}
                 {% if booking.status == 'CONFIRMED' and stay.status == 'NOT_ARRIVED' %}

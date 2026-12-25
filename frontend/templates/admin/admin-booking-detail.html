@@ -22,6 +22,9 @@
       {% else %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>{% endif %}
     </div>
   </div>
+  {% for message in messages %}
+  <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+  {% endfor %}
   <div class="grid grid--2">
     <section class="card">
       <h2 class="card__title">Booking and guest</h2>
@@ -104,11 +107,63 @@
           <dt>Checked out by</dt>
           <dd>{% if stay.checked_out_by %}{{ stay.checked_out_by.get_full_name|default:stay.checked_out_by.email }}{% else %}—{% endif %}</dd>
         </dl>
+        {% if booking.status == 'CONFIRMED' and stay.status == 'NOT_ARRIVED' %}
+        <form class="form-actions" method="post" action="{% url 'admin_booking_check_in' booking.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="stay_id" value="{{ stay.pk }}" />
+          <div class="field"><label for="guest-name-{{ stay.pk }}">Arriving guest name</label><input id="guest-name-{{ stay.pk }}" name="guest_name" value="{{ booking.customer.get_full_name }}" required /></div>
+          <div class="field"><label for="guest-phone-{{ stay.pk }}">Guest phone</label><input id="guest-phone-{{ stay.pk }}" name="guest_phone" value="{{ booking.customer.phone }}" required /></div>
+          <div class="field"><label for="identity-method-{{ stay.pk }}">Identity verification method</label><input id="identity-method-{{ stay.pk }}" name="identity_verification_method" maxlength="50" placeholder="Government ID" required /></div>
+          <label><input type="checkbox" name="identity_confirmed" required /> I verified the guest identity</label>
+          <label><input type="checkbox" name="booking_confirmed" required /> I verified the Booking details</label>
+          <button class="btn btn--primary" type="submit">Check In Stay #{{ stay.pk }}</button>
+        </form>
+        {% elif stay.status == 'CHECKED_IN' %}
+        {% with checkout=stay.active_checkout_request %}
+        {% if checkout %}
+          {% if checkout.status == 'REQUESTED' %}
+          <form method="post" action="{% url 'admin_checkout_review_bill' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--primary" type="submit">Review Checkout Bill</button>
+          </form>
+          {% elif checkout.status == 'BILL_REVIEWED' %}
+          <form method="post" action="{% url 'admin_checkout_verify_payment' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--primary" type="submit">Verify Checkout Payment</button>
+          </form>
+          {% elif checkout.status == 'PAYMENT_VERIFIED' %}
+          <form class="form-actions" method="post" action="{% url 'admin_checkout_inspect_room' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}
+            <div class="field"><label for="inspection-result-{{ stay.pk }}">Room inspection</label><select id="inspection-result-{{ stay.pk }}" name="result" required><option value="PASSED">Passed</option><option value="FAILED">Failed</option></select></div>
+            <div class="field"><label for="inspection-notes-{{ stay.pk }}">Inspection notes</label><textarea id="inspection-notes-{{ stay.pk }}" name="notes" rows="2"></textarea></div>
+            <button class="btn btn--primary" type="submit">Record Room Inspection</button>
+          </form>
+          {% elif checkout.status == 'ROOM_INSPECTED' and checkout.inspection_result == 'PASSED' %}
+          <form method="post" action="{% url 'admin_booking_check_out' booking.pk stay.pk checkout.pk %}">
+            {% csrf_token %}<button class="btn btn--danger" type="submit">Complete Check Out for Stay #{{ stay.pk }}</button>
+          </form>
+          {% else %}
+          <p class="muted">This checkout request requires resolution before the Stay can be checked out.</p>
+          {% endif %}
+        {% else %}
+        <p class="muted">Check out is available after the guest submits a Checkout Request.</p>
+        {% endif %}
+        {% endwith %}
+        {% endif %}
       </article>
       {% endfor %}
     </div>
     {% else %}
     <p class="muted">No Stay</p>
+    {% if booking.status == 'CONFIRMED' %}
+    <form class="form-actions" method="post" action="{% url 'admin_booking_check_in' booking.pk %}">
+      {% csrf_token %}
+      <div class="field"><label for="new-guest-name">Arriving guest name</label><input id="new-guest-name" name="guest_name" value="{{ booking.customer.get_full_name }}" required /></div>
+      <div class="field"><label for="new-guest-phone">Guest phone</label><input id="new-guest-phone" name="guest_phone" value="{{ booking.customer.phone }}" required /></div>
+      <div class="field"><label for="new-identity-method">Identity verification method</label><input id="new-identity-method" name="identity_verification_method" maxlength="50" placeholder="Government ID" required /></div>
+      <label><input type="checkbox" name="identity_confirmed" required /> I verified the guest identity</label>
+      <label><input type="checkbox" name="booking_confirmed" required /> I verified the Booking details</label>
+      <button class="btn btn--primary" type="submit">Create Stay and Check In</button>
+    </form>
+    {% endif %}
     {% endif %}
   </section>
 
@@ -156,10 +211,21 @@
   </section>
 
   <div class="form-actions">
+    {% if booking.status == 'PENDING' %}
+    <form method="post" action="{% url 'admin_booking_confirm' booking.pk %}">
+      {% csrf_token %}
+      <button class="btn btn--primary" type="submit">Approve</button>
+    </form>
+    <form method="post" action="{% url 'admin_booking_reject' booking.pk %}">
+      {% csrf_token %}
+      <button class="btn btn--danger" type="submit">Reject</button>
+    </form>
+    {% else %}
     <button class="btn btn--primary" type="button" disabled aria-disabled="true">Approve</button>
     <button class="btn btn--danger" type="button" disabled aria-disabled="true">Reject</button>
-    <button class="btn btn--primary" type="button" disabled aria-disabled="true">Check In</button>
-    <button class="btn btn--danger" type="button" disabled aria-disabled="true">Check Out</button>
+    {% endif %}
+    {% if booking.status != 'CONFIRMED' %}<button class="btn btn--primary" type="button" disabled aria-disabled="true">Check In</button>{% endif %}
+    {% if not stays %}<button class="btn btn--danger" type="button" disabled aria-disabled="true">Check Out</button>{% endif %}
     <a class="btn btn--ghost" href="{% url 'admin_booking_list' %}">Back to bookings</a>
   </div>
 </div>

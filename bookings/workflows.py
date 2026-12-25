@@ -52,6 +52,19 @@ def confirm_booking(*, booking_id, staff_user):
 
 
 @transaction.atomic
+def reject_booking(*, booking_id, staff_user):
+    """Reject a pending Booking from the superuser Admin Panel."""
+    if not staff_user or not staff_user.is_authenticated or not staff_user.is_active or not staff_user.is_superuser:
+        raise PermissionDenied('An active superuser account is required.')
+    booking = Booking.objects.select_for_update().get(pk=booking_id)
+    if booking.status != Booking.Status.PENDING:
+        raise ValidationError('Only a pending Booking can be rejected.')
+    booking.status = Booking.Status.REJECTED
+    booking.save(update_fields=('status', 'updated_at'))
+    return booking
+
+
+@transaction.atomic
 def create_stay_episode(*, booking_id, segment_start_date, segment_end_date, staff_user):
     """Create a non-overlapping, half-open Stay episode within its Booking range."""
     _require_staff_permission(staff_user, 'bookings.confirm_booking')
