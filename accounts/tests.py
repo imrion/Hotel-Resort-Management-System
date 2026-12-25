@@ -90,8 +90,9 @@ class PublicNavbarTests(TestCase):
         self.assertNotIn('Admin dashboard', nav)
         self.client.force_login(self.admin)
         nav = self.navbar()
-        self.assertNotIn('Admin dashboard', nav)
-        self.assertNotIn(reverse('admin:index'), nav)
+        self.assertIn(f'href="{reverse("admin_dashboard")}"', nav)
+        self.assertIn('Admin dashboard', nav)
+        self.assertNotIn(f'href="{reverse("admin:index")}"', nav)
         self.assertNotIn('Open profile menu', nav)
         self.assertNotIn('Guest Dashboard', nav)
         self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
@@ -114,7 +115,8 @@ class PublicNavbarTests(TestCase):
 
         with patch('django.urls.reverse', side_effect=with_application_dashboard):
             nav = self.navbar()
-            self.assertIn('/test-application-admin/', nav)
+            self.assertNotIn('/test-application-admin/', nav)
+            self.assertNotIn('Admin dashboard', nav)
             self.assertNotIn(reverse('admin:index'), nav)
             self.assertNotIn('Open profile menu', nav)
 
@@ -246,6 +248,24 @@ class CustomerLoginTests(TestCase):
         self.assertNotIn('Log in', nav)
         self.assertNotIn('Guest Dashboard', nav)
         self.assertContains(home, 'You are now signed in.')
+
+    def test_superuser_login_redirects_to_custom_dashboard(self):
+        admin = User.objects.create_superuser(
+            'dashboard-admin@example.com', 'Strong-Admin-Password-92!',
+        )
+
+        response = self.client.post(self.login_url, {
+            'username': admin.email,
+            'password': 'Strong-Admin-Password-92!',
+        })
+
+        self.assertRedirects(response, reverse('admin_dashboard'), fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session['_auth_user_id']), admin.pk)
+        home = self.client.get(reverse('home'))
+        nav = home.content.decode().split('<nav id="main-nav"', 1)[1].split('</nav>', 1)[0]
+        self.assertIn(f'href="{reverse("admin_dashboard")}"', nav)
+        self.assertEqual(self.client.get(reverse('admin_dashboard')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
 
     def test_invalid_credentials_show_login_error_without_403(self):
         response = self.client.post(self.login_url, {

@@ -32,11 +32,11 @@
         {% if register_url %}<a class="btn btn--primary btn--sm" href="{{ register_url }}">Create account</a>
         {% else %}<button class="btn btn--primary btn--sm" type="button" disabled>Create account</button>{% endif %}
       </span>
-      {% elif user.is_staff or user.is_superuser %}
-        {# Django admin sessions do not select an application dashboard. #}
-      {% elif user.role == 'ADMIN' %}
+      {% elif user.is_superuser %}
         {% url 'admin_dashboard' as admin_dashboard_url %}
         {% if admin_dashboard_url %}<a class="btn btn--ghost btn--sm" href="{{ admin_dashboard_url }}">Admin dashboard</a>{% endif %}
+      {% elif user.is_staff or user.role == 'ADMIN' %}
+        {# Non-superuser staff keep their existing access and do not enter the custom dashboard. #}
       {% elif user.role == 'CUSTOMER' %}
         {% url 'guest_dashboard' as guest_dashboard_url %}
         {% if guest_dashboard_url %}

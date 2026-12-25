@@ -1,5 +1,7 @@
-{% extends "base/admin_base.html" %} {% load static %} {% block title
-%}Dashboard | Saltwind Resort{% endblock %} {% block content %}
+{% extends "base/admin_base.html" %}
+{% load static %}
+{% block title %}Dashboard | Saltwind Resort{% endblock %}
+{% block content %}
 <div class="page-head">
   <div>
     <span class="eyebrow">Saltwind administration</span>
@@ -43,7 +45,8 @@
 </div>
 <div class="row row--between">
   <h2>Recent bookings</h2>
-  <a href="{% url 'admin_booking_list' %}">View all</a>
+  {% url 'admin_booking_list' as admin_booking_list_url %}
+  {% if admin_booking_list_url %}<a href="{{ admin_booking_list_url }}">View all</a>{% endif %}
 </div>
 <div class="table-wrap">
   <table id="recent">

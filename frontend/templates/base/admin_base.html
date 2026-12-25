@@ -22,6 +22,9 @@
         >
       </div>
       <div class="row">
+        {% url 'admin_booking_list' as admin_booking_list_url %}
+        {% url 'admin_bill_list' as admin_bill_list_url %}
+        {% if admin_booking_list_url or admin_bill_list_url %}
         <div class="dropdown" data-dropdown>
           <button
             class="dropdown__btn"
@@ -32,13 +35,11 @@
             Notifications <span class="badge badge--pending">1</span>
           </button>
           <div class="dropdown__menu">
-            <a href="{% url 'admin_booking_list' %}"
-              >1 booking request is waiting for review</a
-            ><a href="{% url 'admin_bill_list' %}"
-              >1 confirmed booking is still unpaid</a
-            >
+            {% if admin_booking_list_url %}<a href="{{ admin_booking_list_url }}">1 booking request is waiting for review</a>{% endif %}
+            {% if admin_bill_list_url %}<a href="{{ admin_bill_list_url }}">1 confirmed booking is still unpaid</a>{% endif %}
           </div>
         </div>
+        {% endif %}
         <div class="dropdown" data-dropdown>
           <button
             class="dropdown__btn"
@@ -50,7 +51,7 @@
           </button>
           <div class="dropdown__menu">
             <a href="{% url 'home' %}">View guest site</a>
-            <form method="post" action="{% url 'logout' %}">
+            <form method="post" action="{% url 'accounts:logout' %}">
               {% csrf_token %}<button type="submit" class="dropdown__link">
                 Log out
               </button>

@@ -58,7 +58,7 @@ class CustomerAuthenticationForm(AuthenticationForm):
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
-        if user.role != User.Role.CUSTOMER:
+        if user.role != User.Role.CUSTOMER and not user.is_superuser:
             raise ValidationError('These credentials cannot access customer sign-in.', code='invalid_login')
 
 
