@@ -1,7 +1,8 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import CharField, Q, Value
 from django.db.models.functions import Concat
 from django.http import Http404
@@ -10,12 +11,44 @@ from django.urls import reverse
 from django.views import View
 
 from bookings.models import Booking
+from bookings.workflows import guest_checked_in_stays
+from accounts.models import User
 from core.permissions import SuperuserRequiredMixin
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
 from payments.services import verify_payment_transaction
 
 from .forms import AdminBillFilterForm, AdminPaymentVerificationForm
+
+
+class PaymentHistoryView(LoginRequiredMixin, View):
+    template_name = 'payments/payments.html'
+    login_url = 'accounts:login'
+
+    def get(self, request):
+        if request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+
+        bookings = list(Booking.objects.filter(customer=request.user).select_related('room'))
+        for booking in bookings:
+            booking.folio = calculate_booking_folio(booking)
+        transactions = PaymentTransaction.objects.filter(
+            booking__customer=request.user,
+        ).select_related('booking', 'stay')
+        stays = list(guest_checked_in_stays(request.user))
+        stay_id = request.GET.get('stay')
+        active_stay = next((stay for stay in stays if str(stay.pk) == stay_id), None)
+        if stay_id and active_stay is None:
+            raise Http404('Eligible Stay not found')
+        if active_stay is None and stays:
+            active_stay = stays[0]
+        return render(request, self.template_name, {
+            'bookings': bookings,
+            'transactions': transactions,
+            'stays': stays,
+            'active_stay': active_stay,
+            'stay_booking_folio': calculate_booking_folio(active_stay.booking) if active_stay else None,
+        })
 
 
 class AdminBillListView(SuperuserRequiredMixin, View):
