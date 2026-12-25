@@ -1,5 +1,6 @@
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import CharField, Q, Value
 from django.db.models.functions import Concat
 from django.db.models import Prefetch
@@ -10,11 +11,18 @@ from django.urls import reverse
 from django.views import View
 from urllib.parse import urlencode
 
+from accounts.models import User
 from core.permissions import SuperuserRequiredMixin
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
+from rooms.models import Room
 
-from .forms import AdminBookingListFilterForm, AdminCheckoutInspectionForm, AdminStayCheckInForm
+from .forms import (
+    AdminBookingListFilterForm,
+    AdminCheckoutInspectionForm,
+    AdminStayCheckInForm,
+    BookingRequestForm,
+)
 from .models import Booking, CheckoutRequest, Stay
 from .workflows import (
     complete_checkout,
@@ -26,6 +34,54 @@ from .workflows import (
     review_checkout_bill,
     verify_checkout_payment,
 )
+
+
+class BookingCreateView(LoginRequiredMixin, View):
+    template_name = 'bookings/booking.html'
+    login_url = 'accounts:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and request.user.role != User.Role.CUSTOMER:
+            raise PermissionDenied
+        return super().dispatch(request, *args, **kwargs)
+
+    def _render_form(self, request, form, status=200):
+        selected_room = None
+        room_id = form['room'].value()
+        if room_id:
+            selected_room = Room.objects.filter(
+                pk=room_id,
+                operational_status=Room.OperationalStatus.ACTIVE,
+            ).first()
+        return render(request, self.template_name, {
+            'form': form,
+            'selected_room': selected_room,
+        }, status=status)
+
+    def get(self, request):
+        form = BookingRequestForm(initial={
+            'room': request.GET.get('room') or None,
+            'check_in': request.GET.get('check_in') or None,
+            'check_out': request.GET.get('check_out') or None,
+            'guest_count': request.GET.get('guests') or None,
+        })
+        return self._render_form(request, form)
+
+    def post(self, request):
+        form = BookingRequestForm(request.POST)
+        if not form.is_valid():
+            return self._render_form(request, form, status=400)
+
+        booking = form.save(commit=False)
+        booking.customer = request.user
+        booking.nightly_rate_snapshot = booking.room.nightly_rate
+        booking.status = Booking.Status.PENDING
+        booking.save()
+        messages.success(
+            request,
+            'Your booking request was sent and is waiting for Admin review.',
+        )
+        return redirect('home')
 
 
 class AdminBookingListView(SuperuserRequiredMixin, View):

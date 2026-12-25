@@ -38,7 +38,7 @@
       </p>
       {% url 'booking_create' as booking_create_url %}
       {% if booking_create_url %}
-      <a class="btn btn--primary btn--block" href="{{ booking_create_url }}?room={{ room.pk }}">Request this room</a>
+      <a class="btn btn--primary btn--block" href="{{ booking_create_url }}?room={{ room.pk }}&amp;check_in={{ request.GET.check_in|urlencode }}&amp;check_out={{ request.GET.check_out|urlencode }}&amp;guests={{ request.GET.guests|urlencode }}">Request this room</a>
       {% endif %}
     </aside>
   </div>

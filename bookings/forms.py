@@ -1,5 +1,8 @@
 from django import forms
 
+from bookings.availability import confirmed_overlaps
+from rooms.models import Room
+
 from .models import Booking, Stay
 
 
@@ -27,3 +30,40 @@ class AdminStayCheckInForm(forms.Form):
 class AdminCheckoutInspectionForm(forms.Form):
     result = forms.ChoiceField(choices=(('PASSED', 'Passed'), ('FAILED', 'Failed')))
     notes = forms.CharField(required=False, widget=forms.Textarea(attrs={'rows': 2}))
+
+
+class BookingRequestForm(forms.ModelForm):
+    guest_count = forms.IntegerField(
+        min_value=1,
+        widget=forms.NumberInput(attrs={'id': 'guests', 'min': '1', 'step': '1'}),
+    )
+
+    class Meta:
+        model = Booking
+        fields = ('room', 'check_in', 'check_out', 'guest_count')
+        widgets = {
+            'room': forms.Select(attrs={'id': 'room'}),
+            'check_in': forms.DateInput(attrs={'id': 'check_in', 'type': 'date'}),
+            'check_out': forms.DateInput(attrs={'id': 'check_out', 'type': 'date'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['room'].queryset = Room.objects.filter(
+            operational_status=Room.OperationalStatus.ACTIVE,
+        ).order_by('room_number')
+        self.fields['room'].label_from_instance = lambda room: (
+            f'Room {room.room_number} · {room.room_type} · '
+            f'BDT {room.nightly_rate}/night · sleeps {room.capacity}'
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        room = cleaned_data.get('room')
+        check_in = cleaned_data.get('check_in')
+        check_out = cleaned_data.get('check_out')
+
+        if room and check_in and check_out and check_out > check_in:
+            if confirmed_overlaps(check_in, check_out).filter(room=room).exists():
+                self.add_error('room', 'This room is already confirmed for an overlapping date range.')
+        return cleaned_data
