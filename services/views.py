@@ -1,10 +1,12 @@
+from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import render
+from django.shortcuts import redirect
 from django.views import View
 
 from core.permissions import SuperuserRequiredMixin
 
-from .forms import AdminServiceListFilterForm
+from .forms import AdminServiceForm, AdminServiceListFilterForm
 from .models import Service
 
 
@@ -32,3 +34,19 @@ class AdminServiceListView(SuperuserRequiredMixin, View):
             'services': services,
             'filter_form': filter_form,
         })
+
+
+class AdminServiceCreateView(SuperuserRequiredMixin, View):
+    template_name = 'admin/admin-service-form.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'form': AdminServiceForm()})
+
+    def post(self, request):
+        form = AdminServiceForm(request.POST)
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form}, status=400)
+
+        service = form.save()
+        messages.success(request, f'Service {service.name} was created successfully.')
+        return redirect('admin_service_list')

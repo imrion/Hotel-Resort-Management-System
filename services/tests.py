@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from datetime import date
@@ -37,7 +37,7 @@ class AdminServiceListTests(TestCase):
         self.assertContains(response, '300')
         self.assertContains(response, f'href="{self.url}" aria-current="page">Services</a>')
         self.assertNotContains(response, 'Swimming pool access')
-        self.assertContains(response, 'disabled aria-disabled="true">Add service</button>')
+        self.assertContains(response, f'href="{reverse("admin_service_form")}">Add service</a>')
         self.assertContains(response, 'disabled aria-disabled="true">Edit</button>')
         self.assertContains(response, 'disabled aria-disabled="true">Delete</button>')
 
@@ -110,6 +110,106 @@ class AdminServiceListTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context['services'].exists())
         self.assertContains(response, 'No services found')
+
+
+class AdminServiceCreateTests(TestCase):
+    def setUp(self):
+        self.url = reverse('admin_service_form')
+        self.list_url = reverse('admin_service_list')
+        self.superuser = User.objects.create_superuser('service-add-admin@example.com', 'Admin-pass-92!')
+        self.customer = User.objects.create_user('service-add-customer@example.com', 'Customer-pass-92!')
+
+    def valid_data(self, **overrides):
+        return {
+            'name': 'Airport pickup',
+            'category': 'Transport',
+            'description': 'Pickup from the airport',
+            'price': '1500.50',
+            'is_available': 'on',
+            **overrides,
+        }
+
+    def test_superuser_can_open_add_service_form(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'admin/admin-service-form.html')
+        self.assertContains(response, 'name="name"')
+        self.assertContains(response, 'name="category"')
+        self.assertContains(response, 'name="description"')
+        self.assertContains(response, 'name="price"')
+        self.assertContains(response, 'name="is_available"')
+        self.assertNotContains(response, 'name="image"')
+        self.assertNotContains(response, 'name="unit"')
+
+    def test_anonymous_user_is_redirected_and_non_superuser_is_denied(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
+
+        self.client.force_login(self.customer)
+        response = self.client.post(self.url, self.valid_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Service.objects.exists())
+
+    def test_successful_creation_redirects_and_displays_success_message(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data())
+
+        self.assertRedirects(response, self.list_url, fetch_redirect_response=False)
+        service = Service.objects.get(name='Airport pickup')
+        self.assertEqual(service.category, 'Transport')
+        self.assertEqual(service.description, 'Pickup from the airport')
+        self.assertEqual(str(service.price), '1500.50')
+        self.assertTrue(service.is_available)
+        list_response = self.client.get(self.list_url)
+        self.assertContains(list_response, 'Service Airport pickup was created successfully.')
+
+    def test_category_and_description_are_optional(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data(category='', description=''))
+
+        self.assertEqual(response.status_code, 302)
+        service = Service.objects.get(name='Airport pickup')
+        self.assertEqual(service.category, '')
+        self.assertEqual(service.description, '')
+
+    def test_invalid_name_and_negative_price_preserve_submitted_values(self):
+        self.client.force_login(self.superuser)
+
+        for data, error_field, submitted_value in (
+            (self.valid_data(name=''), 'name', '1500.50'),
+            (self.valid_data(price='-10.00'), 'price', '-10.00'),
+        ):
+            with self.subTest(error_field=error_field):
+                response = self.client.post(self.url, data)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(error_field, response.context['form'].errors)
+                self.assertContains(response, f'name="{error_field}"', status_code=400)
+                self.assertContains(response, f'value="{submitted_value}"', status_code=400)
+        self.assertFalse(Service.objects.exists())
+
+    def test_unavailable_checkbox_value_is_saved(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.post(self.url, self.valid_data(is_available=''))
+
+        self.assertEqual(response.status_code, 302)
+        service = Service.objects.get(name='Airport pickup')
+        self.assertFalse(service.is_available)
+
+    def test_post_without_csrf_token_is_rejected(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.superuser)
+
+        response = csrf_client.post(self.url, self.valid_data())
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Service.objects.exists())
 
 
 class ServiceModelTests(TestCase):

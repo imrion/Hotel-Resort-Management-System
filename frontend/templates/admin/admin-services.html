@@ -5,8 +5,11 @@
     <span class="eyebrow">Saltwind administration</span>
     <h1>Services</h1>
   </div>
-  <button class="btn btn--primary" type="button" disabled aria-disabled="true">Add service</button>
+  <a class="btn btn--primary" href="{% url 'admin_service_form' %}">Add service</a>
 </div>
+{% for message in messages %}
+<div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+{% endfor %}
 <form class="toolbar" method="get" action="{% url 'admin_service_list' %}">
   <input
     type="search"
