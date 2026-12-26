@@ -1,9 +1,24 @@
 /* Dashboard charts drawn as SVG from <script type="application/json" id="chart-data">. */
 (() => {
+  if (document.documentElement.dataset.dashboardChartsScheduled) return;
+  document.documentElement.dataset.dashboardChartsScheduled = "true";
+  function initCharts() {
   const src = document.getElementById("chart-data");
   if (!src) return;
-  const d = JSON.parse(src.textContent),
-    NS = "http://www.w3.org/2000/svg";
+  let d;
+  try {
+    d = JSON.parse(src.textContent);
+  } catch (error) {
+    console.error("Invalid dashboard chart data", error);
+    return;
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  const valid = (series) => series && Array.isArray(series.labels) &&
+    Array.isArray(series.values) && series.labels.length === series.values.length &&
+    series.values.every(Number.isFinite);
+  const formatRevenue = (value) => "BDT " + value.toLocaleString("en-US", {
+    maximumFractionDigits: 2,
+  });
   const css = (n) =>
     getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const mk = (tag, attrs = {}, parent) => {
@@ -14,7 +29,8 @@
   };
 
   const barBox = document.querySelector('[data-chart="revenue"]');
-  if (barBox && d.revenue) {
+  if (barBox && valid(d.revenue)) {
+    barBox.replaceChildren();
     const W = 520,
       H = 230,
       pad = 30,
@@ -23,7 +39,7 @@
       min = Math.min(0, ...vals),
       range = max - min || 1,
       yFor = (value) => H - pad - ((H - pad * 2) * (value - min)) / range,
-      bw = (W - pad * 2) / vals.length;
+      bw = (W - pad * 2) / Math.max(vals.length, 1);
     const svg = mk(
       "svg",
       {
@@ -57,7 +73,7 @@
         svg,
       );
       mk("title", {}, bar).textContent =
-        `${d.revenue.labels[i]}: ${RMS.fmt(v)}`;
+        `${d.revenue.labels[i]}: ${formatRevenue(v)}`;
       mk(
         "text",
         {
@@ -73,7 +89,8 @@
   }
 
   const donut = document.querySelector('[data-chart="status"]');
-  if (donut && d.status) {
+  if (donut && valid(d.status) && d.status.values.every((value) => value >= 0)) {
+    donut.replaceChildren();
     const colors = [
       css("--gold"),
       css("--ok"),
@@ -125,6 +142,8 @@
       svg,
     ).textContent = total;
     const legend = document.querySelector("[data-chart-legend]");
+    if (!legend) return;
+    legend.replaceChildren();
     d.status.labels.forEach((l, i) => {
       const li = document.createElement("li"),
         dot = document.createElement("span"),
@@ -134,5 +153,11 @@
       li.append(dot, l, b);
       legend.appendChild(li);
     });
+  }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCharts, { once: true });
+  } else {
+    initCharts();
   }
 })();
