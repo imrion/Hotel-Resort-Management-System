@@ -409,6 +409,9 @@
   padding: clamp(1.75rem, 3vw, 2.25rem) clamp(1.3rem, 3vw, 2.5rem) 2.5rem;
   scroll-margin-top: calc(76px + 1rem);
 }
+.admin-guest-requests > * + * {
+  margin-block-start: 1.5rem;
+}
 .admin-guest-requests > .page-head {
   margin-top: 0.5rem;
   scroll-margin-top: calc(76px + 1rem);
