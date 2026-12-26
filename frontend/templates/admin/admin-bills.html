@@ -55,7 +55,7 @@
     <div class="form-actions"><button class="btn btn--primary" type="submit">Record Cash Payment</button></div>
   </form>
 </section>
-<form class="toolbar" method="get" action="{% url 'admin_bill_list' %}">
+<form id="bill-filters" class="toolbar" method="get" action="{% url 'admin_bill_list' %}#bill-filters" style="scroll-margin-top: 92px">
   <input
     type="search"
     name="q"
@@ -145,6 +145,25 @@
 <script src="{% static 'js/charts.js' %}" defer></script>
 <script>
   (() => {
+    const filters = document.getElementById('bill-filters');
+    if (filters) {
+      filters.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const url = new URL(filters.action);
+        url.search = new URLSearchParams(new FormData(filters)).toString();
+        url.hash = 'bill-filters';
+        window.location.assign(url.href);
+      });
+      const restoreFilters = () => {
+        if (window.location.hash !== '#bill-filters') return;
+        requestAnimationFrame(() => {
+          if (window.resortLenis) window.resortLenis.scrollTo(filters, { offset: -92, immediate: true });
+          else filters.scrollIntoView({ behavior: 'instant', block: 'start' });
+        });
+      };
+      window.addEventListener('pageshow', restoreFilters);
+      if (document.readyState === 'complete') restoreFilters();
+    }
     const select = document.getElementById('cash-booking');
     const summary = document.getElementById('cash-summary');
     if (!select || !summary) return;

@@ -421,6 +421,10 @@
   > .admin-guest-requests__summary {
   margin-block: 1.35rem 2rem;
 }
+#food-requests,
+#service-requests {
+  scroll-margin-top: calc(76px + 1rem);
+}
 .admin-guest-requests__inbox-head {
   align-items: center;
   gap: 1rem 1.5rem;
