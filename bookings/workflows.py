@@ -118,6 +118,18 @@ def create_checkout_request(*, stay_id, guest_user):
     return CheckoutRequest.objects.create(stay=stay)
 
 
+@transaction.atomic
+def initiate_staff_checkout(*, stay_id, staff_user):
+    _require_staff_permission(staff_user, 'bookings.review_checkout_bill')
+    stay = Stay.objects.select_for_update().get(pk=stay_id)
+    booking = Booking.objects.select_for_update().get(pk=stay.booking_id)
+    if stay.status != Stay.Status.CHECKED_IN or booking.status != Booking.Status.CONFIRMED:
+        raise ValidationError('Only a confirmed, checked-in Stay can start checkout.')
+    if CheckoutRequest.objects.filter(stay=stay, status__in=CheckoutRequest.ACTIVE_STATUSES).exists():
+        raise ValidationError('This Stay already has an active checkout request.')
+    return CheckoutRequest.objects.create(stay=stay)
+
+
 def _unresolved_requests(stay):
     unresolved_food = FoodOrder.objects.filter(
         stay=stay,

@@ -769,6 +769,38 @@ class AdminBookingListTests(TestCase):
 
 
 class AdminBookingDetailTests(TestCase):
+    def test_admin_can_start_checkout_without_guest_request(self):
+        stay = self.make_checked_in_stay()
+        url = reverse('admin_start_checkout', args=[self.booking.pk, stay.pk])
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertEqual(stay.checkout_requests.get().status, CheckoutRequest.Status.REQUESTED)
+        self.client.post(url)
+        self.assertEqual(stay.checkout_requests.count(), 1)
+        stay.refresh_from_db()
+        self.assertEqual(stay.status, Stay.Status.CHECKED_IN)
+
+    def test_final_bill_requires_admin_and_completed_stays(self):
+        url = reverse('admin_final_bill', args=[self.booking.pk])
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        stay = self.make_checked_in_stay()
+        stay.actual_check_out_at = timezone.now() + timedelta(minutes=1)
+        stay.checked_out_by = self.admin
+        stay.status = Stay.Status.CHECKED_OUT
+        stay.save()
+        self.booking.status = Booking.Status.COMPLETED
+        self.booking.save()
+        response = self.client.get(url)
+        self.assertContains(response, 'Final Bill')
+        self.assertContains(response, 'BDT 8000.00')
+        self.assertEqual(response.context['folio']['balance_due'], Decimal('8000.00'))
+
     def setUp(self):
         self.url = reverse('admin_booking_detail')
         self.list_url = reverse('admin_booking_list')

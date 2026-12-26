@@ -1,0 +1,45 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Final Bill · Booking #{{ booking.pk }}</title>
+  <style>
+    body { font: 15px/1.5 Arial, sans-serif; color: #172633; max-width: 760px; margin: 32px auto; padding: 0 20px; }
+    header { border-bottom: 2px solid #263e50; padding-bottom: 16px; }
+    header img { width: 42px; vertical-align: middle; }
+    h1, h2 { margin: 12px 0; }
+    table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ccd3d8; }
+    td:last-child, th:last-child { text-align: right; }
+    button { padding: 10px 18px; cursor: pointer; }
+    @media print { .print-controls { display: none; } body { margin: 0; max-width: none; padding: 0; } tr { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <div class="print-controls"><button type="button" onclick="window.print()">Print Bill</button></div>
+  <header><img src="{% static 'img/logo.svg' %}" alt=""> <strong>Saltwind Resort</strong><h1>Final Bill</h1></header>
+  <p><strong>Booking #{{ booking.pk }}</strong><br>Guest: {{ booking.customer.get_full_name|default:booking.customer.email }}<br>Room: {{ booking.room.room_number }}</p>
+  {% for stay in stays %}<p>Stay #{{ stay.pk }} · {{ stay.actual_check_in_at|date:'d M Y H:i' }} – {{ stay.actual_check_out_at|date:'d M Y H:i' }}</p>{% endfor %}
+  <h2>Charge summary</h2>
+  <table><tbody>
+    <tr><td>Room</td><td>BDT {{ folio.room_charge|floatformat:2 }}</td></tr>
+    <tr><td>Booking food selections</td><td>BDT {{ folio.booking_food|floatformat:2 }}</td></tr>
+    <tr><td>Booking service selections</td><td>BDT {{ folio.booking_services|floatformat:2 }}</td></tr>
+    <tr><td>Delivered food</td><td>BDT {{ folio.stay_food|floatformat:2 }}</td></tr>
+    <tr><td>Completed services</td><td>BDT {{ folio.stay_services|floatformat:2 }}</td></tr>
+    <tr><td><strong>Gross total</strong></td><td>BDT {{ folio.gross_total|floatformat:2 }}</td></tr>
+    <tr><td>Verified payments</td><td>BDT {{ folio.verified_payments|floatformat:2 }}</td></tr>
+    <tr><td>Verified refunds</td><td>BDT {{ folio.verified_refunds|floatformat:2 }}</td></tr>
+    <tr><td>Net paid</td><td>BDT {{ folio.net_paid_total|floatformat:2 }}</td></tr>
+    <tr><td><strong>Balance due</strong></td><td>BDT {{ folio.balance_due|floatformat:2 }}</td></tr>
+  </tbody></table>
+  <h2>Verified transactions</h2>
+  <table><thead><tr><th>Reference</th><th>Method</th><th>Type</th><th>Amount (BDT)</th></tr></thead><tbody>
+    {% for payment in payments %}<tr><td>{{ payment.physical_receipt_number|default:payment.external_reference|default:payment.pk }}</td><td>{{ payment.get_method_display }}</td><td>{{ payment.get_transaction_type_display }}</td><td>{{ payment.amount|floatformat:2 }}</td></tr>
+    {% empty %}<tr><td colspan="4">No verified transactions</td></tr>{% endfor %}
+  </tbody></table>
+  <p>Totals cover the entire Booking. Thank you for staying at Saltwind Resort.</p>
+  <script>window.addEventListener('load', () => window.print());</script>
+</body>
+</html>

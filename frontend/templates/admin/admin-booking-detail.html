@@ -149,7 +149,9 @@
           <p class="muted">This checkout request requires resolution before the Stay can be checked out.</p>
           {% endif %}
         {% else %}
-        <p class="muted">Check out is available after the guest submits a Checkout Request.</p>
+        <form method="post" action="{% url 'admin_start_checkout' booking.pk stay.pk %}">
+          {% csrf_token %}<button class="btn btn--primary" type="submit">Start Checkout</button>
+        </form>
         {% endif %}
         {% endwith %}
         {% endif %}
@@ -170,6 +172,7 @@
     </form>
     {% endif %}
     {% endif %}
+    {% if booking.status == 'COMPLETED' %}<div class="form-actions"><a class="btn btn--primary" href="{% url 'admin_final_bill' booking.pk %}" target="_blank" rel="noopener">Print Final Bill</a></div>{% endif %}
   </section>
 
   <section class="card" aria-labelledby="booking-payments-title">

@@ -6,7 +6,7 @@ from django.db.models.functions import Concat
 from django.db.models import Prefetch
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 from urllib.parse import urlencode
@@ -38,6 +38,7 @@ from .workflows import (
     verify_checkout_payment,
     guest_checked_in_stays,
     create_checkout_request,
+    initiate_staff_checkout,
 )
 
 
@@ -368,6 +369,23 @@ class AdminBookingDetailView(SuperuserRequiredMixin, View):
         })
 
 
+class AdminFinalBillView(SuperuserRequiredMixin, View):
+    def get(self, request, booking_id):
+        booking = get_object_or_404(Booking.objects.select_related('customer', 'room'), pk=booking_id,
+                                    status=Booking.Status.COMPLETED)
+        stays = booking.stays.filter(status=Stay.Status.CHECKED_OUT).order_by('segment_start_date')
+        if not stays.exists() or booking.stays.exclude(status=Stay.Status.CHECKED_OUT).exists():
+            raise Http404('Final bill is available after all Stays are checked out')
+        payments = booking.payment_transactions.filter(
+            Q(status=PaymentTransaction.Status.PAID, transaction_type__in=(
+                PaymentTransaction.TransactionType.ADVANCE, PaymentTransaction.TransactionType.FINAL_BILL,
+            )) | Q(status=PaymentTransaction.Status.REFUNDED, transaction_type=PaymentTransaction.TransactionType.REFUND)
+        ).order_by('verified_at', 'pk')
+        return render(request, 'admin/final-bill.html', {
+            'booking': booking, 'stays': stays, 'folio': calculate_booking_folio(booking), 'payments': payments,
+        })
+
+
 class AdminBookingConfirmView(SuperuserRequiredMixin, View):
     def post(self, request, booking_id):
         try:
@@ -457,6 +475,19 @@ class AdminBookingCheckInView(SuperuserRequiredMixin, View):
         if stay_id:
             params['stay'] = stay_id
         return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+
+
+class AdminInitiateCheckoutView(SuperuserRequiredMixin, View):
+    def post(self, request, booking_id, stay_id):
+        get_object_or_404(Stay, pk=stay_id, booking_id=booking_id)
+        try:
+            initiate_staff_checkout(stay_id=stay_id, staff_user=request.user)
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, 'Checkout started by Admin. Review the bill to continue.')
+        params = {'booking': booking_id, 'stay': stay_id}
+        return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}#stay-{stay_id}')
 
 
 class AdminCheckoutWorkflowView(SuperuserRequiredMixin, View):
