@@ -19,7 +19,10 @@
       H = 230,
       pad = 30,
       vals = d.revenue.values,
-      max = Math.max(...vals),
+      max = Math.max(0, ...vals),
+      min = Math.min(0, ...vals),
+      range = max - min || 1,
+      yFor = (value) => H - pad - ((H - pad * 2) * (value - min)) / range,
       bw = (W - pad * 2) / vals.length;
     const svg = mk(
       "svg",
@@ -39,13 +42,13 @@
       );
     });
     vals.forEach((v, i) => {
-      const h = ((H - pad * 2) * v) / max,
+      const h = Math.abs(yFor(v) - yFor(0)),
         x = pad + i * bw + bw * 0.2;
       const bar = mk(
         "rect",
         {
           x,
-          y: H - pad - h,
+          y: Math.min(yFor(v), yFor(0)),
           width: bw * 0.6,
           height: h,
           rx: 4,
@@ -92,7 +95,7 @@
       donut,
     );
     d.status.values.forEach((v, i) => {
-      const len = (C * v) / total;
+      const len = total ? (C * v) / total : 0;
       mk(
         "circle",
         {

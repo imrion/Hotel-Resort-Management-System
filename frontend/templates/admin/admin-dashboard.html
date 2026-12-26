@@ -11,23 +11,23 @@
 <div class="grid grid--4">
   <div class="card stat">
     <span class="stat__label">Total rooms</span
-    ><span class="stat__value">24</span
-    ><span class="stat__note">2 under maintenance</span>
+    ><span class="stat__value">{{ total_rooms }}</span
+    ><span class="stat__note">{{ maintenance_rooms }} under maintenance</span>
   </div>
   <div class="card stat">
     <span class="stat__label">Total bookings</span
-    ><span class="stat__value">312</span
-    ><span class="stat__note">3 waiting for review</span>
+    ><span class="stat__value">{{ total_bookings }}</span
+    ><span class="stat__note">{{ pending_bookings }} waiting for review</span>
   </div>
   <div class="card stat">
     <span class="stat__label">Available rooms today</span
-    ><span class="stat__value">9</span
-    ><span class="stat__note">of 22 in service</span>
+    ><span class="stat__value">{{ available_rooms }}</span
+    ><span class="stat__note">of {{ active_rooms }} in service</span>
   </div>
   <div class="card stat">
     <span class="stat__label">Total revenue</span
-    ><span class="stat__value">BDT 1,284,500</span
-    ><span class="stat__note">Paid bookings only</span>
+    ><span class="stat__value">BDT {{ total_revenue|floatformat:"2g" }}</span
+    ><span class="stat__note">Verified net collections</span>
   </div>
 </div>
 <div class="dash-grid">
@@ -60,46 +60,23 @@
       </tr>
     </thead>
     <tbody>
+      {% for booking in recent_bookings %}
       <tr>
-        <td>#1042</td>
-        <td>Rahim Uddin</td>
-        <td>204</td>
-        <td><span class="badge badge--pending">Pending</span></td>
-        <td>8,800</td>
+        <td>#{{ booking.pk }}</td>
+        <td>{{ booking.customer.get_full_name|default:booking.customer.email }}</td>
+        <td>{{ booking.room.room_number }}</td>
+        <td><span class="badge badge--{{ booking.status|lower }}">{{ booking.get_status_display }}</span></td>
+        <td class="num">{{ booking.folio.gross_total|floatformat:"2g" }}</td>
       </tr>
-      <tr>
-        <td>#1041</td>
-        <td>Nadia Karim</td>
-        <td>308</td>
-        <td><span class="badge badge--confirmed">Confirmed</span></td>
-        <td>19,500</td>
-      </tr>
-      <tr>
-        <td>#1040</td>
-        <td>Sohel Rana</td>
-        <td>101</td>
-        <td><span class="badge badge--completed">Completed</span></td>
-        <td>2,500</td>
-      </tr>
+      {% endfor %}
     </tbody>
   </table>
 </div>
-<div class="empty-state" data-empty-for="recent" hidden>
+{% if not recent_bookings %}<div class="empty-state">
   <h3>No recent bookings</h3>
   <p class="muted">New requests will appear here.</p>
-</div>
-<script type="application/json" id="chart-data">
-  {
-    "revenue": {
-      "labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-      "values": [142000, 168500, 121000, 203000, 246000, 198000]
-    },
-    "status": {
-      "labels": ["Pending", "Confirmed", "Rejected", "Cancelled", "Completed"],
-      "values": [3, 18, 6, 9, 276]
-    }
-  }
-</script>
+</div>{% endif %}
+{{ chart_data|json_script:"chart-data" }}
 {% endblock %} {% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
