@@ -2,8 +2,21 @@
 {% load static %}
 {% block title %}My bookings | Saltwind Resort{% endblock %}
 {% block portal_title %}My Bookings{% endblock %}
+{% block main_class %}{% if booking_base == 'base/guest_base.html' %} guest-bookings-page{% endif %}{% endblock %}
 {% block body_class %}{% if booking_base == 'base/guest_base.html' %}portal portal--grid{% endif %}{% endblock %}
-{% block page_css %}{% if booking_base != 'base/guest_base.html' %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endif %}{% endblock %}
+{% block page_css %}{% if booking_base != 'base/guest_base.html' %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% else %}
+<style>
+  .guest-bookings-page .toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-block: 1.5rem; }
+  .guest-bookings-page .toolbar input { flex: 1 1 16rem; min-width: 0; }
+  .guest-bookings-page .toolbar select { flex: 0 1 12rem; color: #f5f7fa; background: #203647; color-scheme: dark; }
+  .guest-bookings-page .toolbar select option { color: #f5f7fa; background: #203647; }
+  .guest-bookings-page .table-wrap { overflow-x: auto; }
+  .guest-bookings-page #my-table { width: 100%; min-width: 850px; }
+  .guest-bookings-page #my-table th, .guest-bookings-page #my-table td { padding: 1rem; vertical-align: middle; }
+  .guest-bookings-page #my-table td small { display: block; margin-top: .35rem; white-space: nowrap; }
+  .guest-bookings-page #my-table td:nth-child(3), .guest-bookings-page #my-table td:last-child { white-space: nowrap; }
+</style>
+{% endif %}{% endblock %}
 {% block content %}
 <div{% if booking_base != 'base/guest_base.html' %} class="container section section--tight"{% endif %}>
   {% if booking_base != 'base/guest_base.html' %}
