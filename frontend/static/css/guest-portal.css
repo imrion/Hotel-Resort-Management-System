@@ -543,10 +543,12 @@ body.portal:not(.portal--admin)::before {
     url("https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=2200&q=88")
       center/cover no-repeat;
 }
+body.portal.portal--grid::before,
 body.portal--food-order::before,
 body.portal--orders::before {
   display: none;
 }
+body.portal.portal--grid,
 body.portal--food-order,
 body.portal--orders {
   background-color: #0b1420;

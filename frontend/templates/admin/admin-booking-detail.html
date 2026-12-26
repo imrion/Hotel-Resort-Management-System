@@ -22,9 +22,9 @@
       {% else %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>{% endif %}
     </div>
   </div>
-  {% for message in messages %}
+  {% if not request.GET.stay %}{% for message in messages %}
   <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
-  {% endfor %}
+  {% endfor %}{% endif %}
   <div class="grid grid--2">
     <section class="card">
       <h2 class="card__title">Booking and guest</h2>
@@ -82,7 +82,12 @@
     {% if stays %}
     <div class="grid grid--2">
       {% for stay in stays %}
-      <article class="card">
+      <article id="stay-{{ stay.pk }}" class="card" style="scroll-margin-top: 92px">
+        {% if request.GET.stay == stay.pk|stringformat:'s' %}
+          {% for message in messages %}
+          <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
         <div class="page-head">
           <h3>Stay #{{ stay.pk }}</h3>
           {% if stay.status == 'CHECKED_IN' %}<span class="badge badge--confirmed">{{ stay.get_status_display }}</span>
@@ -229,4 +234,22 @@
     <a class="btn btn--ghost" href="{% url 'admin_booking_list' %}">Back to bookings</a>
   </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (() => {
+    const restoreStay = () => {
+      const hash = window.location.hash;
+      if (!/^#stay-\d+$/.test(hash)) return;
+      const stay = document.getElementById(hash.slice(1));
+      if (!stay) return;
+      requestAnimationFrame(() => {
+        if (window.resortLenis) window.resortLenis.scrollTo(stay, { offset: -92, immediate: true });
+        else stay.scrollIntoView({ behavior: 'instant', block: 'start' });
+      });
+    };
+    window.addEventListener('pageshow', restoreStay);
+    if (document.readyState === 'complete') restoreStay();
+  })();
+</script>
 {% endblock %}
