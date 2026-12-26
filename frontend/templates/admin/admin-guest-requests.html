@@ -3,7 +3,7 @@
 {% block title %}Guest requests | Saltwind Resort Admin{% endblock %}
 {% block body_class %}portal portal--admin{% endblock %}
 {% block main_class %}admin-guest-requests{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}?v=guest-request-spacing-4" />{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}?v=guest-request-glass-7" />{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -82,7 +82,6 @@
       <input type="hidden" name="service_status" value="{{ service_status }}" />
       <input id="request-search" type="search" name="q" placeholder="Search requests" aria-label="Search requests" value="{{ query }}" />
       <select id="request-status" name="status" aria-label="Filter order status">
-        <option value="PENDING" {% if selected_status == 'PENDING' %}selected{% endif %}>Pending</option>
         <option value="ALL" {% if selected_status == 'ALL' %}selected{% endif %}>All statuses</option>
         {% for value, label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
@@ -174,6 +173,45 @@
 {% block extra_js %}
 <script>
   (() => {
+    document.querySelectorAll('.admin-guest-requests__toolbar select').forEach((select) => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'request-select';
+      select.before(wrapper);
+      wrapper.append(select);
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'request-select__trigger';
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.setAttribute('aria-label', select.getAttribute('aria-label') || 'Service status');
+      const menu = document.createElement('div');
+      menu.className = 'request-select__menu';
+      menu.hidden = true;
+      const close = () => { menu.hidden = true; trigger.setAttribute('aria-expanded', 'false'); };
+      const update = () => { trigger.textContent = select.selectedOptions[0]?.textContent || ''; };
+      Array.from(select.options).forEach((option) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = option.textContent;
+        item.addEventListener('click', () => {
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          update(); close(); trigger.focus();
+        });
+        menu.append(item);
+      });
+      trigger.addEventListener('click', () => {
+        const opening = menu.hidden;
+        menu.hidden = !opening;
+        trigger.setAttribute('aria-expanded', String(opening));
+      });
+      wrapper.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') { close(); trigger.focus(); }
+      });
+      document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) close(); });
+      wrapper.append(trigger, menu);
+      select.hidden = true;
+      update();
+    });
     const sections = ["food-requests", "service-requests"];
     sections.forEach((id) => {
       const form = document.querySelector(`#${id} form[method="get"]`);
