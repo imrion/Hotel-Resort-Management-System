@@ -32,11 +32,12 @@
             aria-expanded="false"
             aria-haspopup="true"
           >
-            Notifications <span class="badge badge--pending">1</span>
+            Notifications <span class="badge badge--pending">{{ admin_notification_count|default:0 }}</span>
           </button>
           <div class="dropdown__menu">
-            {% if admin_booking_list_url %}<a href="{{ admin_booking_list_url }}">1 booking request is waiting for review</a>{% endif %}
-            {% if admin_bill_list_url %}<a href="{{ admin_bill_list_url }}">1 confirmed booking is still unpaid</a>{% endif %}
+            {% if admin_booking_list_url and admin_pending_bookings %}<a href="{{ admin_booking_list_url }}?status=PENDING">{{ admin_pending_bookings }} booking request{{ admin_pending_bookings|pluralize }} waiting for review</a>{% endif %}
+            {% if admin_bill_list_url and admin_unpaid_bookings %}<a href="{{ admin_bill_list_url }}">{{ admin_unpaid_bookings }} confirmed booking{{ admin_unpaid_bookings|pluralize }} still unpaid</a>{% endif %}
+            {% if not admin_notification_count %}<span>No notifications</span>{% endif %}
           </div>
         </div>
         {% endif %}

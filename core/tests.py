@@ -8,6 +8,10 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from accounts.models import User
+from bookings.models import Booking
+from payments.models import PaymentTransaction
+from datetime import datetime, time, timedelta
+from django.utils import timezone
 from rooms.models import Room
 from services.models import Service
 
@@ -160,3 +164,70 @@ class AdminDashboardAccessTests(TestCase):
 
         self.client.force_login(self.superuser)
         self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
+
+
+class AdminDashboardDataTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser('metrics-admin@example.com', 'test-password')
+        self.customer = User.objects.create_user('metrics-guest@example.com', 'test-password')
+        self.today = timezone.localdate()
+        self.url = reverse('admin_dashboard')
+        self.client.force_login(self.admin)
+
+    def room(self, number, status=Room.OperationalStatus.ACTIVE):
+        return Room.objects.create(room_number=number, room_type='Suite', capacity=2,
+                                   nightly_rate='100.00', operational_status=status)
+
+    def booking(self, room, status=Booking.Status.CONFIRMED, start=None, end=None, **kwargs):
+        return Booking.objects.create(
+            customer=self.customer, room=room, status=status,
+            check_in=start or self.today, check_out=end or self.today + timedelta(days=2),
+            guest_count=1, nightly_rate_snapshot='100.00', **kwargs,
+        )
+
+    def test_counts_availability_and_notifications(self):
+        occupied = self.room('D-1')
+        free = self.room('D-2')
+        self.room('D-3', Room.OperationalStatus.MAINTENANCE)
+        self.booking(occupied)
+        self.booking(free, start=self.today - timedelta(days=2), end=self.today)
+        self.booking(free, status=Booking.Status.PENDING)
+        response = self.client.get(self.url)
+        ctx = response.context
+        self.assertEqual((ctx['total_rooms'], ctx['maintenance_rooms'], ctx['active_rooms']), (3, 1, 2))
+        self.assertEqual((ctx['available_rooms'], ctx['total_bookings'], ctx['pending_bookings']), (1, 3, 1))
+        self.assertEqual((ctx['admin_pending_bookings'], ctx['admin_unpaid_bookings'],
+                          ctx['admin_notification_count']), (1, 2, 3))
+
+    def test_verified_net_collections_months_and_recent_folios(self):
+        booking = self.booking(self.room('D-4'))
+        now = timezone.now()
+        previous = timezone.make_aware(datetime.combine(self.today.replace(day=1) - timedelta(days=1), time(12)))
+        paid = PaymentTransaction.objects.create(
+            booking=booking, transaction_type=PaymentTransaction.TransactionType.ADVANCE,
+            amount='80.00', method=PaymentTransaction.Method.CASH,
+            status=PaymentTransaction.Status.PAID, verified_by=self.admin, verified_at=previous,
+        )
+        PaymentTransaction.objects.create(
+            booking=booking, transaction_type=PaymentTransaction.TransactionType.REFUND,
+            amount='20.00', method=PaymentTransaction.Method.CASH, refund_of=paid,
+            status=PaymentTransaction.Status.REFUNDED, verified_by=self.admin, verified_at=now,
+        )
+        PaymentTransaction.objects.create(
+            booking=booking, transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+            amount='90.00', method=PaymentTransaction.Method.CASH,
+        )
+        response = self.client.get(self.url)
+        ctx = response.context
+        self.assertEqual(ctx['total_revenue'], 60)
+        self.assertEqual(ctx['chart_data']['revenue']['values'][-2:], [80.0, -20.0])
+        self.assertEqual(sum(ctx['chart_data']['status']['values']), 1)
+        self.assertEqual(ctx['recent_bookings'][0].folio['gross_total'], 200)
+        self.assertContains(response, self.customer.email)
+
+    def test_empty_dashboard(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['total_revenue'], 0)
+        self.assertEqual(response.context['chart_data']['revenue']['values'], [0] * 6)
+        self.assertEqual(response.context['admin_notification_count'], 0)
+        self.assertContains(response, 'No recent bookings')
