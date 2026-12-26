@@ -118,6 +118,16 @@
 .portal option {
   color: #17212a;
 }
+
+.portal--admin .admin-guest-requests select option {
+  color: #17212a !important;
+  background-color: #ffffff !important;
+}
+
+.portal--admin .admin-guest-requests select option:checked {
+  color: #17212a;
+  background-color: #ffffff;
+}
 .portal .table-wrap {
   overflow: auto;
 }

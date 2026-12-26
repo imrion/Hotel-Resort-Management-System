@@ -4,6 +4,7 @@ from decimal import Decimal
 from functools import wraps
 from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 from time import sleep
+from uuid import uuid4
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, OperationalError, connection, transaction
@@ -66,8 +67,7 @@ def record_payment(*, booking, amount, method, transaction_type, idempotency_key
 
 @_retry_cash_contention()
 @transaction.atomic
-def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key,
-                        physical_receipt_number, reference=''):
+def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key, reference=''):
     """Record a pending cash receipt against the current booking balance."""
     booking = Booking.objects.select_for_update().get(pk=booking_id)
     if transaction_type not in (PaymentTransaction.TransactionType.ADVANCE, PaymentTransaction.TransactionType.FINAL_BILL):
@@ -75,9 +75,6 @@ def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key
     if amount <= 0:
         raise ValidationError('Amount must be positive.')
     reference = reference.strip()
-    number = (physical_receipt_number or '').strip().upper()
-    if not number or len(number) > 120:
-        raise ValidationError('Enter a physical receipt number of at most 120 characters.')
     # Keep the form submission identity independent of the receipt reference.
     key = idempotency_key
     existing = PaymentTransaction.objects.filter(cash_submission_key=idempotency_key).first()
@@ -86,12 +83,10 @@ def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key
     if existing:
         if (existing.booking_id != booking.pk or existing.amount != amount
                 or existing.transaction_type != transaction_type or existing.method != PaymentTransaction.Method.CASH
-                or existing.external_reference.casefold() != reference.casefold()
-                or existing.physical_receipt_number != number):
+                or existing.external_reference.casefold() != reference.casefold()):
             raise ValidationError('This receipt reference or submission has already been used.')
         return existing, False
-    if PaymentTransaction.objects.filter(physical_receipt_number__iexact=number).exists():
-        raise ValidationError('This physical receipt number has already been used.')
+    number = f'CASH-{uuid4().hex.upper()}'
 
     folio = calculate_booking_folio(booking)
     pending = PaymentTransaction.objects.filter(

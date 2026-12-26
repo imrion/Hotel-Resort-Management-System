@@ -168,6 +168,14 @@ class ApprovedWorkflowTests(TestCase):
         with self.assertRaises(ValidationError):
             review_checkout_bill(checkout_request_id=checkout.pk, staff_user=self.staff)
 
+    def test_bill_review_allows_current_requested_checkout_without_pending_orders(self):
+        self.check_in(self.first_stay)
+        checkout = create_checkout_request(stay_id=self.first_stay.pk, guest_user=self.guest)
+        self.grant('bookings', 'review_checkout_bill')
+        review_checkout_bill(checkout_request_id=checkout.pk, staff_user=self.staff)
+        checkout.refresh_from_db()
+        self.assertEqual(checkout.status, CheckoutRequest.Status.BILL_REVIEWED)
+
     def test_folio_charges_full_booking_range_once_and_excludes_pending_requests_and_payments(self):
         food = Food.objects.create(name='Tea', price='80.00')
         BookingFood.objects.create(
@@ -203,6 +211,7 @@ class ApprovedWorkflowTests(TestCase):
             amount='800.00',
             method=PaymentTransaction.Method.CASH,
             transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+            physical_receipt_number='CHECKOUT-TEST-1',
             idempotency_key='4bb69356-5c98-4469-aeee-130d2a34ff45',
         )
         self.grant('payments', 'verify_payment_transaction')

@@ -38,7 +38,6 @@ class CashReceiptTests(TransactionTestCase):
         data = {
             'booking': self.booking.pk, 'amount': amount, 'transaction_type': 'FINAL_BILL',
             'idempotency_key': key, 'reference': '',
-            'physical_receipt_number': overrides.get('reference') or str(key),
         }
         data.update(overrides)
         return self.client.post(self.url, data)
@@ -75,8 +74,7 @@ class CashReceiptTests(TransactionTestCase):
         self.submit('40.00', idempotency_key=key)
         self.submit('40.00', idempotency_key=key)
         self.submit('30.00', reference='RECEIPT-1')
-        self.submit('30.00', reference='receipt-1')
-        self.submit('31.00', reference='RECEIPT-1')
+        self.submit('30.00', idempotency_key=key)
         self.assertEqual(PaymentTransaction.objects.count(), 2)
 
     def test_changed_reference_cannot_reuse_submission(self):
@@ -86,13 +84,19 @@ class CashReceiptTests(TransactionTestCase):
         self.assertEqual(PaymentTransaction.objects.count(), 1)
         self.assertEqual(PaymentTransaction.objects.get().external_reference, 'CASH-1')
 
-    def test_physical_number_required_and_unique_across_submissions(self):
-        self.submit('40.00', physical_receipt_number='')
-        self.assertFalse(PaymentTransaction.objects.exists())
-        self.submit('40.00', physical_receipt_number='  RC-100  ', reference='first')
-        self.submit('40.00', physical_receipt_number='rc-100', reference='changed')
+    def test_receipt_numbers_are_generated_and_unique(self):
+        self.submit('40.00')
+        self.submit('40.00')
+        numbers = list(PaymentTransaction.objects.values_list('physical_receipt_number', flat=True))
+        self.assertEqual(len(set(numbers)), 2)
+        for number in numbers:
+            self.assertRegex(number, r'^CASH-[0-9A-F]{32}$')
+
+    def test_generated_number_collision_cannot_create_duplicate(self):
+        with patch('payments.services.uuid4', return_value=uuid4()):
+            self.submit('40.00')
+            self.submit('40.00')
         self.assertEqual(PaymentTransaction.objects.count(), 1)
-        self.assertEqual(PaymentTransaction.objects.get().physical_receipt_number, 'RC-100')
 
     def test_distinct_partial_payments_can_have_equal_amounts(self):
         self.submit('40.00', reference='CASH-1')
@@ -117,7 +121,6 @@ class CashReceiptTests(TransactionTestCase):
                 booking_id=self.booking.pk, amount=Decimal('40.00'),
                 transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
                 idempotency_key=uuid4(),
-                physical_receipt_number=str(uuid4()),
             )
         self.assertEqual(calls, 2)
         self.assertEqual(PaymentTransaction.objects.count(), 1)
@@ -134,7 +137,6 @@ class CashReceiptTests(TransactionTestCase):
                     booking_id=self.booking.pk, amount=Decimal('40.00'),
                     transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
                     idempotency_key=uuid4(),
-                    physical_receipt_number=str(uuid4()),
                 )
         self.assertEqual(mocked.call_count, 4)
         self.assertFalse(PaymentTransaction.objects.exists())
@@ -239,7 +241,6 @@ class ConcurrentCashReceiptTests(TransactionTestCase):
                 booking_id=booking_id, amount=Decimal('120.00'),
                 transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
                 idempotency_key=uuid4(),
-                physical_receipt_number=str(uuid4()),
             )
 
         results = self.run_concurrently([create, create])
