@@ -130,14 +130,14 @@ class AdminBillListTests(TestCase):
         self.assertContains(response, 'No payment submitted')
         self.assertNotContains(response, 'Mark paid')
 
-    def test_cash_receipt_preview_uses_existing_folio(self):
+    def test_cash_receipt_form_uses_existing_folio(self):
         self.client.force_login(self.admin)
         response = self.client.get(self.url)
-        self.assertContains(response, 'UI only. Cash receipts cannot be submitted or verified here yet.')
+        self.assertContains(response, 'Cash receipts remain pending until reviewed.')
         self.assertContains(response, 'data-total="10000.00"')
         self.assertContains(response, 'data-paid="0.00"')
         self.assertContains(response, 'data-due="10000.00"')
-        self.assertContains(response, 'type="button" disabled>Record Cash Payment')
+        self.assertContains(response, 'type="submit">Record Cash Payment')
 
     def test_anonymous_redirect_and_non_superuser_denial(self):
         response = self.client.get(self.url)

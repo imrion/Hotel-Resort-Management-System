@@ -1,9 +1,10 @@
 """Transactional payment recording and staff verification operations."""
 
 from decimal import Decimal
+from uuid import NAMESPACE_URL, uuid5
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -34,6 +35,47 @@ def record_payment(*, booking, amount, method, transaction_type, idempotency_key
     entry.full_clean()
     entry.save(force_insert=True)
     return entry
+
+
+@transaction.atomic
+def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key, reference=''):
+    """Record a pending cash receipt against the current booking balance."""
+    booking = Booking.objects.select_for_update().get(pk=booking_id)
+    if transaction_type not in (PaymentTransaction.TransactionType.ADVANCE, PaymentTransaction.TransactionType.FINAL_BILL):
+        raise ValidationError('Choose Advance or Final Bill.')
+    if amount <= 0:
+        raise ValidationError('Amount must be positive.')
+    reference = reference.strip()
+    # A reference identifies the same receipt even across separate form submissions.
+    key = uuid5(NAMESPACE_URL, 'saltwind:cash-receipt:' + reference.casefold()) if reference else idempotency_key
+    existing = PaymentTransaction.objects.filter(idempotency_key=key).first()
+    if not existing and reference:
+        existing = PaymentTransaction.objects.filter(
+            method=PaymentTransaction.Method.CASH, external_reference__iexact=reference,
+        ).first()
+    if existing:
+        if (existing.booking_id != booking.pk or existing.amount != amount
+                or existing.transaction_type != transaction_type or existing.method != PaymentTransaction.Method.CASH
+                or existing.external_reference.casefold() != reference.casefold()):
+            raise ValidationError('This receipt reference or submission has already been used.')
+        return existing, False
+
+    folio = calculate_booking_folio(booking)
+    pending = PaymentTransaction.objects.filter(
+        booking=booking, status=PaymentTransaction.Status.PENDING,
+        transaction_type__in=(PaymentTransaction.TransactionType.ADVANCE, PaymentTransaction.TransactionType.FINAL_BILL),
+    ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    if amount > folio['balance_due'] - pending:
+        raise ValidationError('Amount exceeds the balance available after pending payments.')
+    try:
+        with transaction.atomic():
+            entry = record_payment(
+                booking=booking, amount=amount, method=PaymentTransaction.Method.CASH,
+                transaction_type=transaction_type, idempotency_key=key, external_reference=reference,
+            )
+    except IntegrityError as exc:
+        raise ValidationError('This receipt reference or submission has already been used.') from exc
+    return entry, True
 
 
 @transaction.atomic

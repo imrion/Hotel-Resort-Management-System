@@ -1,4 +1,5 @@
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -16,9 +17,9 @@ from accounts.models import User
 from core.permissions import SuperuserRequiredMixin
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
-from payments.services import verify_payment_transaction
+from payments.services import record_cash_receipt, verify_payment_transaction
 
-from .forms import AdminBillFilterForm, AdminPaymentVerificationForm
+from .forms import AdminBillFilterForm, AdminPaymentVerificationForm, CashReceiptForm
 
 
 class PaymentHistoryView(LoginRequiredMixin, View):
@@ -101,7 +102,28 @@ class AdminBillListView(SuperuserRequiredMixin, View):
         return render(request, self.template_name, {
             'bookings': bookings,
             'filter_form': filter_form,
+            'cash_submission_key': uuid4(),
         })
+
+
+class AdminCashReceiptView(SuperuserRequiredMixin, View):
+    def post(self, request):
+        form = CashReceiptForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, ' '.join(str(error) for errors in form.errors.values() for error in errors))
+            return redirect('admin_bill_list')
+        data = form.cleaned_data
+        try:
+            entry, created = record_cash_receipt(
+                booking_id=data['booking'].pk, amount=data['amount'],
+                transaction_type=data['transaction_type'], idempotency_key=data['idempotency_key'],
+                reference=data['reference'],
+            )
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return redirect('admin_bill_list')
+        messages.success(request, f'Cash receipt {"recorded" if created else "already recorded"} for Booking #{entry.booking_id}. Pending verification.')
+        return redirect(f'{reverse("admin_bill_list")}?{urlencode({"q": entry.booking_id})}')
 
 
 class AdminPaymentVerificationView(SuperuserRequiredMixin, View):
