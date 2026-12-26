@@ -265,6 +265,7 @@ class CustomerBookingListView(LoginRequiredMixin, View):
             'bookings': bookings,
             'filter_form': filter_form,
             'search_query': request.GET.get('q', ''),
+            'booking_base': 'base/guest_base.html' if request.GET.get('portal') == '1' else 'base/public_base.html',
         })
 
 

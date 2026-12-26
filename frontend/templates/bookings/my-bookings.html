@@ -1,15 +1,19 @@
-{% extends "base/public_base.html" %}
+{% extends booking_base %}
 {% load static %}
 {% block title %}My bookings | Saltwind Resort{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endblock %}
+{% block portal_title %}My Bookings{% endblock %}
+{% block body_class %}{% if booking_base == 'base/guest_base.html' %}portal portal--grid{% endif %}{% endblock %}
+{% block page_css %}{% if booking_base != 'base/guest_base.html' %}<link rel="stylesheet" href="{% static 'css/home.css' %}" />{% endif %}{% endblock %}
 {% block content %}
-<div class="container section section--tight">
+<div{% if booking_base != 'base/guest_base.html' %} class="container section section--tight"{% endif %}>
+  {% if booking_base != 'base/guest_base.html' %}
   <nav aria-label="Breadcrumb">
     <ol class="breadcrumb">
       <li><a href="{% url 'home' %}">Home</a></li>
       <li aria-current="page">My bookings</li>
     </ol>
   </nav>
+  {% endif %}
   <div class="alert alert--info" role="status">
     Booking approval does not check you in. Guest Dashboard access starts only after resort staff verifies your arrival and checks in an eligible Stay.
   </div>
@@ -18,6 +22,7 @@
     <a class="btn btn--primary" href="{% url 'room_list' %}">New booking</a>
   </div>
   <form class="toolbar" method="get" action="{% url 'my_bookings' %}" role="search" aria-label="Search and filter bookings">
+    {% if booking_base == 'base/guest_base.html' %}<input type="hidden" name="portal" value="1" />{% endif %}
     <input
       type="search"
       name="q"
