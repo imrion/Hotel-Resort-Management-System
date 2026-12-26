@@ -11,7 +11,7 @@
   </div>
   <h2>Your stay</h2>
   <a href="{% url 'guest_dashboard' %}"{% if request.resolver_match.url_name == 'guest_dashboard' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a>
-  <a href="{% url 'my_bookings' %}"{% if request.resolver_match.url_name == 'my_bookings' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▣</span>My Bookings</a>
+  <a href="{% url 'my_bookings' %}?portal=1"{% if request.resolver_match.url_name == 'my_bookings' %} aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">▣</span>My Bookings</a>
   {% url 'guest_food_order' as guest_food_order_url %}{% if guest_food_order_url %}<a href="{{ guest_food_order_url }}"><span class="nav-icon" aria-hidden="true">♨</span>Order Food<span class="nav-new">Menu</span></a>{% endif %}
   {% url 'guest_services' as guest_services_url %}{% if guest_services_url %}<a href="{{ guest_services_url }}"><span class="nav-icon" aria-hidden="true">♧</span>Get Services</a>{% endif %}
   {% url 'guest_orders' as guest_orders_url %}{% if guest_orders_url %}<a href="{{ guest_orders_url }}"><span class="nav-icon" aria-hidden="true">☷</span>My Orders</a>{% endif %}

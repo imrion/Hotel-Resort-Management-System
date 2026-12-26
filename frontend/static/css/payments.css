@@ -198,6 +198,12 @@
 }
 
 /* Admin bills table */
+.admin-bills-page > * + * {
+  margin-block-start: 1.5rem;
+}
+.admin-bills-page .alert + .alert {
+  margin-block-start: 0.75rem;
+}
 .bill-table-wrap {
   container-type: inline-size;
   overflow: hidden;

@@ -409,6 +409,9 @@
   padding: clamp(1.75rem, 3vw, 2.25rem) clamp(1.3rem, 3vw, 2.5rem) 2.5rem;
   scroll-margin-top: calc(76px + 1rem);
 }
+.admin-guest-requests > * + * {
+  margin-block-start: 1.5rem;
+}
 .admin-guest-requests > .page-head {
   margin-top: 0.5rem;
   scroll-margin-top: calc(76px + 1rem);
@@ -450,6 +453,7 @@
   margin: 0;
 }
 .portal--admin .admin-guest-requests__toolbar select {
+  color-scheme: dark;
   color: #f5f7fa !important;
   background: rgba(18, 36, 56, 0.92) !important;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -459,10 +463,60 @@
     border-color 0.18s ease,
     box-shadow 0.18s ease;
 }
+.admin-guest-requests__toolbar .request-select {
+  position: relative;
+  min-width: 10rem;
+}
+.admin-guest-requests__inbox {
+  position: relative;
+}
+.admin-guest-requests__inbox:focus-within {
+  z-index: 45;
+}
+.request-select select[hidden], .request-select__menu[hidden] {
+  display: none !important;
+}
+.request-select__trigger, .request-select__menu {
+  border: 1px solid rgba(190, 211, 224, 0.25);
+  border-radius: 10px;
+  background: rgba(25, 44, 61, 0.96);
+  color: #f5f7fa;
+}
+.request-select__trigger {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+.request-select__trigger::after { content: ' ▾'; float: right; }
+.request-select__menu {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 5px);
+  width: 100%;
+  padding: 0.3rem;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
+}
+.request-select__menu button {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #f5f7fa;
+  text-align: left;
+  cursor: pointer;
+}
+.request-select__menu button:hover, .request-select__menu button:focus-visible {
+  background: #345064;
+  color: #ffe1a4;
+}
 .portal--admin .admin-guest-requests__toolbar select:hover,
 .portal--admin .admin-guest-requests__toolbar select:focus-visible {
-  color: #17212a !important;
-  background: #fff !important;
+  color: #f5f7fa !important;
+  background: rgba(30, 51, 69, 0.96) !important;
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(214, 173, 96, 0.2);
   outline: none;
@@ -473,8 +527,8 @@
 }
 .portal--admin .admin-guest-requests__toolbar select option:hover,
 .portal--admin .admin-guest-requests__toolbar select option:checked {
-  color: #17212a !important;
-  background: #fff !important;
+  color: #ffe1a4 !important;
+  background: #294456 !important;
 }
 .admin-guest-requests__empty {
   margin-block-start: 1rem;
@@ -2173,4 +2227,9 @@ body.portal--orders {
   .checkout-review-card .form-actions .btn {
     width: 100%;
   }
+}
+body.portal:not(.portal--admin) .admin__main .topbar {
+  background: #142331 !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
