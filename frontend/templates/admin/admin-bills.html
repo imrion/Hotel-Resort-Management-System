@@ -1,5 +1,5 @@
 {% extends "base/admin_base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block title %}Bills and payments | Saltwind Resort{% endblock %}
 {% block content %}
 <div class="page-head">
@@ -11,6 +11,45 @@
 {% for message in messages %}
 <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
 {% endfor %}
+<section class="card" aria-labelledby="cash-receipt-title">
+  <h2 id="cash-receipt-title">Cash Receipt</h2>
+  <p class="muted">UI only. Cash receipts cannot be submitted or verified here yet.</p>
+  <form id="cash-receipt-form" onsubmit="return false">
+    <div class="form-grid">
+      <div class="field">
+        <label for="cash-booking">Booking</label>
+        <select id="cash-booking">
+          <option value="">Select a booking</option>
+          {% for booking in bookings %}
+          <option value="{{ booking.pk }}"
+            data-total="{{ booking.folio.gross_total|floatformat:'2u' }}"
+            data-paid="{{ booking.folio.net_paid_total|floatformat:'2u' }}"
+            data-due="{{ booking.folio.balance_due|floatformat:'2u' }}">#{{ booking.pk }} · {{ booking.customer.get_full_name|default:booking.customer.email }} · Room {{ booking.room.room_number }}</option>
+          {% endfor %}
+        </select>
+        <p class="field__hint">Booking choices follow the current bill filter.</p>
+      </div>
+      <div class="field">
+        <label for="cash-amount">Cash amount (BDT)</label>
+        <input id="cash-amount" type="number" min="0.01" step="0.01" placeholder="0.00" />
+      </div>
+      <div class="field">
+        <label for="cash-type">Payment type</label>
+        <select id="cash-type"><option value="ADVANCE">Advance</option><option value="FINAL_BILL">Final Bill</option></select>
+      </div>
+      <div class="field">
+        <label for="cash-reference">Receipt reference (optional)</label>
+        <input id="cash-reference" type="text" maxlength="120" placeholder="Receipt number" />
+      </div>
+    </div>
+    <dl class="summary" aria-live="polite" id="cash-summary">
+      <dt>Total Bill</dt><dd data-cash-total>—</dd>
+      <dt>Paid Amount</dt><dd data-cash-paid>—</dd>
+      <dt>Balance Due</dt><dd data-cash-due>—</dd>
+    </dl>
+    <div class="form-actions"><button class="btn btn--primary" type="button" disabled>Record Cash Payment</button></div>
+  </form>
+</section>
 <form class="toolbar" method="get" action="{% url 'admin_bill_list' %}">
   <input
     type="search"
@@ -98,4 +137,19 @@
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>
+<script>
+  (() => {
+    const select = document.getElementById('cash-booking');
+    const summary = document.getElementById('cash-summary');
+    if (!select || !summary) return;
+    const update = () => {
+      const option = select.selectedOptions[0];
+      for (const key of ['total', 'paid', 'due']) {
+        summary.querySelector(`[data-cash-${key}]`).textContent = option?.dataset[key] ? `BDT ${option.dataset[key]}` : '—';
+      }
+    };
+    select.addEventListener('change', update);
+    update();
+  })();
+</script>
 {% endblock %}
