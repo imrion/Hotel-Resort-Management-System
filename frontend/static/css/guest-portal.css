@@ -2228,3 +2228,8 @@ body.portal--orders {
     width: 100%;
   }
 }
+body.portal:not(.portal--admin) .admin__main .topbar {
+  background: #142331 !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
