@@ -7,6 +7,8 @@ from .views import (
     AdminBookingCheckOutView,
     AdminBookingConfirmView,
     AdminBookingDetailView,
+    AdminFinalBillView,
+    AdminInitiateCheckoutView,
     AdminBookingListView,
     AdminBookingRejectView,
     AdminCheckoutInspectRoomView,
@@ -18,6 +20,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path('admin/<int:booking_id>/stays/<int:stay_id>/start-checkout/', AdminInitiateCheckoutView.as_view(), name='admin_start_checkout'),
+    path('admin/<int:booking_id>/final-bill/', AdminFinalBillView.as_view(), name='admin_final_bill'),
     path('guest/bill/', GuestBillView.as_view(), name='bill_detail'),
     path('guest/dashboard/', GuestDashboardView.as_view(), name='guest_dashboard'),
     path(
