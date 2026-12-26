@@ -118,6 +118,16 @@
 .portal option {
   color: #17212a;
 }
+
+.portal--admin .admin-guest-requests select option {
+  color: #17212a !important;
+  background-color: #ffffff !important;
+}
+
+.portal--admin .admin-guest-requests select option:checked {
+  color: #17212a;
+  background-color: #ffffff;
+}
 .portal .table-wrap {
   overflow: auto;
 }
@@ -411,6 +421,10 @@
   > .admin-guest-requests__summary {
   margin-block: 1.35rem 2rem;
 }
+#food-requests,
+#service-requests {
+  scroll-margin-top: calc(76px + 1rem);
+}
 .admin-guest-requests__inbox-head {
   align-items: center;
   gap: 1rem 1.5rem;
@@ -529,10 +543,12 @@ body.portal:not(.portal--admin)::before {
     url("https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=2200&q=88")
       center/cover no-repeat;
 }
+body.portal.portal--grid::before,
 body.portal--food-order::before,
 body.portal--orders::before {
   display: none;
 }
+body.portal.portal--grid,
 body.portal--food-order,
 body.portal--orders {
   background-color: #0b1420;

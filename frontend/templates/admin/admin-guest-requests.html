@@ -3,7 +3,7 @@
 {% block title %}Guest requests | Saltwind Resort Admin{% endblock %}
 {% block body_class %}portal portal--admin{% endblock %}
 {% block main_class %}admin-guest-requests{% endblock %}
-{% block page_css %}<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}" />{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'css/guest-portal.css' %}?v=guest-request-anchors-3" />{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -75,10 +75,10 @@
   <article class="card stat"><span class="stat__label">Rejected</span><strong class="stat__value">{{ rejected_count }}</strong><span class="stat__note">Rejected food orders</span></article>
   <article class="card stat"><span class="stat__label">In progress</span><strong class="stat__value">{{ in_progress_count }}</strong><span class="stat__note">Being prepared</span></article>
 </section>
-<section class="portal-panel admin-guest-requests__inbox">
+<section id="food-requests" class="portal-panel admin-guest-requests__inbox">
   <div class="row row--between admin-guest-requests__inbox-head">
     <h2>Incoming requests</h2>
-    <form class="toolbar admin-guest-requests__toolbar" method="get" role="search" aria-label="Filter guest food orders">
+    <form class="toolbar admin-guest-requests__toolbar" method="get" action="#food-requests" role="search" aria-label="Filter guest food orders">
       <input type="hidden" name="service_status" value="{{ service_status }}" />
       <input id="request-search" type="search" name="q" placeholder="Search requests" aria-label="Search requests" value="{{ query }}" />
       <select id="request-status" name="status" aria-label="Filter order status">
@@ -124,10 +124,10 @@
   <div class="empty-state admin-guest-requests__empty"><h3>No food orders found</h3><p>Try another status or search term.</p></div>
   {% endif %}
 </section>
-<section class="portal-panel admin-guest-requests__inbox">
+<section id="service-requests" class="portal-panel admin-guest-requests__inbox">
   <div class="row row--between admin-guest-requests__inbox-head">
     <h2>Service requests</h2>
-    <form class="toolbar admin-guest-requests__toolbar" method="get">
+    <form class="toolbar admin-guest-requests__toolbar" method="get" action="#service-requests">
       <input type="hidden" name="status" value="{{ selected_status }}" />
       <input type="hidden" name="q" value="{{ query }}" />
       <label for="service-status">Service status</label>
@@ -170,4 +170,36 @@
     {% endfor %}
   </div>
 </section>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (() => {
+    const sections = ["food-requests", "service-requests"];
+    sections.forEach((id) => {
+      const form = document.querySelector(`#${id} form[method="get"]`);
+      form?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const url = new URL(window.location.href);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        url.hash = id;
+        window.location.assign(url.href);
+      });
+    });
+    const restoreSection = () => {
+      const id = window.location.hash.slice(1);
+      if (!sections.includes(id)) return;
+      const section = document.getElementById(id);
+      if (!section) return;
+      requestAnimationFrame(() => {
+        if (window.resortLenis) {
+          window.resortLenis.scrollTo(section, { offset: -92, immediate: true });
+        } else {
+          section.scrollIntoView({ behavior: "instant", block: "start" });
+        }
+      });
+    };
+    window.addEventListener("pageshow", restoreSection);
+    if (document.readyState === "complete") restoreSection();
+  })();
+</script>
 {% endblock %}

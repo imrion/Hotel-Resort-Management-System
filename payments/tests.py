@@ -130,6 +130,15 @@ class AdminBillListTests(TestCase):
         self.assertContains(response, 'No payment submitted')
         self.assertNotContains(response, 'Mark paid')
 
+    def test_cash_receipt_form_uses_existing_folio(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Cash receipts remain pending until reviewed.')
+        self.assertContains(response, 'data-total="10000.00"')
+        self.assertContains(response, 'data-paid="0.00"')
+        self.assertContains(response, 'data-due="10000.00"')
+        self.assertContains(response, 'type="submit">Record Cash Payment')
+
     def test_anonymous_redirect_and_non_superuser_denial(self):
         response = self.client.get(self.url)
         self.assertRedirects(response, f'{reverse("accounts:login")}?next={self.url}')
@@ -259,6 +268,7 @@ class AdminPaymentVerificationTests(TestCase):
             original_transaction=original,
             amount='200.00',
             method=PaymentTransaction.Method.CASH,
+            physical_receipt_number='REFUND-TEST',
             idempotency_key=uuid.uuid4(),
         )
 

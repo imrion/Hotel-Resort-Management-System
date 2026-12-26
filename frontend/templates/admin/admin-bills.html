@@ -1,6 +1,7 @@
 {% extends "base/admin_base.html" %}
-{% load static %}
+{% load static l10n %}
 {% block title %}Bills and payments | Saltwind Resort{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/payments.css' %}" />{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
@@ -11,7 +12,50 @@
 {% for message in messages %}
 <div class="alert {% if message.level_tag == 'error' %}alert--error{% else %}alert--success{% endif %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>
 {% endfor %}
-<form class="toolbar" method="get" action="{% url 'admin_bill_list' %}">
+<section class="card" aria-labelledby="cash-receipt-title">
+  <h2 id="cash-receipt-title">Cash Receipt</h2>
+  <p class="muted">Cash receipts remain pending until reviewed.</p>
+  <form id="cash-receipt-form" method="post" action="{% url 'admin_cash_receipt' %}">
+    {% csrf_token %}
+    <input type="hidden" name="idempotency_key" value="{{ cash_submission_key }}" />
+    <div class="form-grid">
+      <div class="field">
+        <label for="cash-booking">Booking</label>
+        <select id="cash-booking" name="booking" required>
+          <option value="">Select a booking</option>
+          {% for booking in bookings %}
+          <option value="{{ booking.pk }}"
+            data-total="{{ booking.folio.gross_total|floatformat:'2u' }}"
+            data-paid="{{ booking.folio.net_paid_total|floatformat:'2u' }}"
+            data-pending="{{ booking.pending_cash_amount|floatformat:'2u' }}"
+            data-due="{{ booking.folio.balance_due|floatformat:'2u' }}">#{{ booking.pk }} · {{ booking.customer.get_full_name|default:booking.customer.email }} · Room {{ booking.room.room_number }}</option>
+          {% endfor %}
+        </select>
+        <p class="field__hint">Booking choices follow the current bill filter.</p>
+      </div>
+      <div class="field">
+        <label for="cash-amount">Cash amount (BDT)</label>
+        <input id="cash-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required />
+      </div>
+      <div class="field">
+        <label for="cash-type">Payment type</label>
+        <select id="cash-type" name="transaction_type"><option value="ADVANCE">Advance</option><option value="FINAL_BILL">Final Bill</option></select>
+      </div>
+      <div class="field">
+        <label for="cash-reference">Receipt reference (optional)</label>
+        <input id="cash-reference" name="reference" type="text" maxlength="120" placeholder="Receipt number" />
+      </div>
+    </div>
+    <dl class="summary" aria-live="polite" id="cash-summary">
+      <dt>Total Bill</dt><dd data-cash-total>—</dd>
+      <dt>Paid Amount</dt><dd data-cash-paid>—</dd>
+      <dt>Pending Cash</dt><dd data-cash-pending>—</dd>
+      <dt>Balance Due</dt><dd data-cash-due>—</dd>
+    </dl>
+    <div class="form-actions"><button class="btn btn--primary" type="submit">Record Cash Payment</button></div>
+  </form>
+</section>
+<form id="bill-filters" class="toolbar" method="get" action="{% url 'admin_bill_list' %}#bill-filters" style="scroll-margin-top: 92px">
   <input
     type="search"
     name="q"
@@ -29,7 +73,7 @@
 {% if filter_form.errors %}
 <div class="alert alert--error" role="alert">Please enter a valid search and payment status.</div>
 {% endif %}
-<div class="table-wrap"{% if not bookings %} hidden{% endif %}>
+<div class="table-wrap bill-table-wrap"{% if not bookings %} hidden{% endif %}>
   <table id="bl-t">
     <thead>
       <tr>
@@ -44,32 +88,33 @@
     <tbody>
       {% for booking in bookings %}
       <tr data-booking-row data-booking-id="{{ booking.pk }}">
-        <td>#{{ booking.pk }}</td>
-        <td>{{ booking.customer.get_full_name|default:booking.customer.email }}</td>
-        <td>
+        <td data-label="Booking">#{{ booking.pk }}</td>
+        <td data-label="Guest">{{ booking.customer.get_full_name|default:booking.customer.email }}</td>
+        <td data-label="Booking status">
           {% if booking.status == 'CONFIRMED' %}<span class="badge badge--confirmed">{{ booking.get_status_display }}</span>
           {% elif booking.status == 'PENDING' %}<span class="badge badge--pending">{{ booking.get_status_display }}</span>
           {% elif booking.status == 'REJECTED' or booking.status == 'CANCELLED' %}<span class="badge badge--rejected">{{ booking.get_status_display }}</span>
           {% else %}<span class="badge badge--completed">{{ booking.get_status_display }}</span>{% endif %}
         </td>
-        <td class="num">{{ booking.folio.gross_total|floatformat:'-2' }}</td>
-        <td>
+        <td class="num" data-label="Total (BDT)">{{ booking.folio.gross_total|floatformat:'-2' }}</td>
+        <td data-label="Payment">
           {% if booking.financial_status == 'SETTLED' %}<span class="badge badge--paid">{{ booking.get_financial_status_display }}</span>
           {% elif booking.financial_status == 'PARTIALLY_PAID' %}<span class="badge badge--pending">{{ booking.get_financial_status_display }}</span>
           {% else %}<span class="badge badge--unpaid">{{ booking.get_financial_status_display }}</span>{% endif %}
         </td>
-        <td>
+        <td class="bill-actions-cell" data-label="Actions">
           <div class="actions">
             {% if booking.status == 'PENDING' %}
             <a class="btn btn--ghost btn--sm" href="{% url 'admin_booking_detail' %}?booking={{ booking.pk }}">Review</a>
             {% endif %}
             {% for transaction in booking.pending_transactions %}
-            <form method="post" action="{% url 'admin_payment_verify' transaction.pk %}">
+            <form class="bill-verification" method="post" action="{% url 'admin_payment_verify' transaction.pk %}">
               {% csrf_token %}
               {% if filter_form.q.value %}<input type="hidden" name="q" value="{{ filter_form.q.value }}" />{% endif %}
               {% if filter_form.status.value %}<input type="hidden" name="status" value="{{ filter_form.status.value }}" />{% endif %}
-              <span class="muted">#{{ transaction.pk }} · {{ transaction.get_transaction_type_display }} · BDT {{ transaction.amount|floatformat:'-2' }} · {{ transaction.get_method_display }}{% if transaction.external_reference %} · Ref {{ transaction.external_reference }}{% endif %}</span>
-              <input type="text" name="note" maxlength="500" aria-label="Verification note for transaction {{ transaction.pk }}" placeholder="Verification note (optional)" />
+              <span class="muted bill-verification__details">#{{ transaction.pk }} · {{ transaction.get_transaction_type_display }} · BDT {{ transaction.amount|floatformat:'-2' }} · {{ transaction.get_method_display }}{% if transaction.external_reference %} · Ref {{ transaction.external_reference }}{% endif %}</span>
+              {% if transaction.physical_receipt_number %}<span>Physical receipt: {{ transaction.physical_receipt_number }}</span>{% endif %}
+              <input type="text" name="note" maxlength="500" aria-label="Verification note for transaction {{ transaction.pk }}" placeholder="Optional note" />
               <button class="btn btn--primary btn--sm" type="submit" name="accepted" value="yes">{% if transaction.transaction_type == 'REFUND' %}Verify refund{% else %}Verify paid{% endif %}</button>
               <button class="btn btn--ghost btn--sm" type="submit" name="accepted" value="no">{% if transaction.transaction_type == 'REFUND' %}Decline refund{% else %}Mark failed{% endif %}</button>
             </form>
@@ -98,4 +143,38 @@
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>
+<script>
+  (() => {
+    const filters = document.getElementById('bill-filters');
+    if (filters) {
+      filters.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const url = new URL(filters.action);
+        url.search = new URLSearchParams(new FormData(filters)).toString();
+        url.hash = 'bill-filters';
+        window.location.assign(url.href);
+      });
+      const restoreFilters = () => {
+        if (window.location.hash !== '#bill-filters') return;
+        requestAnimationFrame(() => {
+          if (window.resortLenis) window.resortLenis.scrollTo(filters, { offset: -92, immediate: true });
+          else filters.scrollIntoView({ behavior: 'instant', block: 'start' });
+        });
+      };
+      window.addEventListener('pageshow', restoreFilters);
+      if (document.readyState === 'complete') restoreFilters();
+    }
+    const select = document.getElementById('cash-booking');
+    const summary = document.getElementById('cash-summary');
+    if (!select || !summary) return;
+    const update = () => {
+      const option = select.selectedOptions[0];
+      for (const key of ['total', 'paid', 'pending', 'due']) {
+        summary.querySelector(`[data-cash-${key}]`).textContent = option?.dataset[key] ? `BDT ${option.dataset[key]}` : '—';
+      }
+    };
+    select.addEventListener('change', update);
+    update();
+  })();
+</script>
 {% endblock %}

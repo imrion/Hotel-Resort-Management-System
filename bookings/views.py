@@ -478,7 +478,7 @@ class AdminCheckoutWorkflowView(SuperuserRequiredMixin, View):
         if form is not None and not form.is_valid():
             messages.error(request, 'Please provide a valid checkout inspection result.')
             params = {'booking': booking_id, 'stay': stay_id}
-            return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+            return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}#stay-{stay_id}')
         try:
             self.workflow(
                 checkout_request_id=checkout_request_id,
@@ -490,7 +490,7 @@ class AdminCheckoutWorkflowView(SuperuserRequiredMixin, View):
         else:
             messages.success(request, self.success_text.format(stay_id=stay_id))
         params = {'booking': booking_id, 'stay': stay_id}
-        return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}')
+        return redirect(f'{reverse("admin_booking_detail")}?{urlencode(params)}#stay-{stay_id}')
 
 
 class AdminCheckoutReviewBillView(AdminCheckoutWorkflowView):

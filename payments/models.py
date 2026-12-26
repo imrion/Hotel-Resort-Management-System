@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class PaymentTransaction(models.Model):
@@ -43,6 +44,8 @@ class PaymentTransaction(models.Model):
     )
     method = models.CharField(max_length=16, choices=Method.choices)
     idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    cash_submission_key = models.UUIDField(null=True, blank=True, unique=True, editable=False)
+    physical_receipt_number = models.CharField(max_length=120, null=True, blank=True)
     external_reference = models.CharField(max_length=120, blank=True)
     refund_of = models.ForeignKey(
         'self', on_delete=models.PROTECT, related_name='refund_transactions', null=True, blank=True,
@@ -68,6 +71,11 @@ class PaymentTransaction(models.Model):
             ('verify_payment_transaction', 'Can verify payment and refund transactions'),
         ]
         constraints = [
+            models.UniqueConstraint(
+                Lower('physical_receipt_number'),
+                condition=Q(physical_receipt_number__isnull=False),
+                name='payment_physical_receipt_unique',
+            ),
             models.CheckConstraint(condition=Q(amount__gt=0), name='payment_amount_positive'),
             models.CheckConstraint(
                 condition=(
@@ -95,6 +103,11 @@ class PaymentTransaction(models.Model):
 
     def clean(self):
         errors = {}
+        if self.physical_receipt_number:
+            self.physical_receipt_number = self.physical_receipt_number.strip().upper() or None
+        if (self._state.adding and self.method == self.Method.CASH
+                and not self.physical_receipt_number):
+            errors['physical_receipt_number'] = 'A physical cash receipt number is required.'
         if self.stay_id and self.booking_id and self.stay.booking_id != self.booking_id:
             errors['stay'] = 'The Stay must belong to the selected Booking.'
         if self.transaction_type == self.TransactionType.REFUND:
