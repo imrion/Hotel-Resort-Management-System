@@ -2152,6 +2152,13 @@ body:has([data-admin-bookings]) .sidebar {
 body:has([data-admin-bookings]) .sidebar::-webkit-scrollbar {
   display: none;
 }
+.admin .admin__content .table-wrap td:has(> .actions) > .actions {
+  justify-content: center;
+}
+.admin .admin__content .table-wrap td:has(> .actions),
+.admin .admin__content .table-wrap table:has(tbody td:last-child > .actions) th:last-child {
+  text-align: center;
+}
 body:has(.admin-current-guests),
 body:has(.admin-guest-requests) {
   background-color: #0b1420;
@@ -2181,4 +2188,7 @@ body:has(.admin-guest-requests) {
       transparent 48px
     );
   background-attachment: fixed;
+}
+.admin .admin__content .table-wrap :is(th, td).num {
+  text-align: center;
 }
