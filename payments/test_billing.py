@@ -50,6 +50,7 @@ class BillingAndPaymentWorkflowTests(TestCase):
             amount='200.00',
             method=PaymentTransaction.Method.CASH,
             transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+            physical_receipt_number='BILLING-1',
             idempotency_key=uuid.uuid4(),
         )
         verify_payment_transaction(transaction_id=original.pk, staff_user=self.staff, accepted=True)
@@ -60,6 +61,7 @@ class BillingAndPaymentWorkflowTests(TestCase):
             original_transaction=original,
             amount='50.00',
             method=PaymentTransaction.Method.CASH,
+            physical_receipt_number='REFUND-1',
             idempotency_key=uuid.uuid4(),
         )
         verify_payment_transaction(transaction_id=refund.pk, staff_user=self.staff, accepted=True)
@@ -77,6 +79,7 @@ class BillingAndPaymentWorkflowTests(TestCase):
             amount='100.00',
             method=PaymentTransaction.Method.CASH,
             transaction_type=PaymentTransaction.TransactionType.ADVANCE,
+            physical_receipt_number='BILLING-2',
             idempotency_key=uuid.uuid4(),
         )
         verify_payment_transaction(transaction_id=original.pk, staff_user=self.staff, accepted=True)
@@ -84,6 +87,7 @@ class BillingAndPaymentWorkflowTests(TestCase):
             original_transaction=original,
             amount='80.00',
             method=PaymentTransaction.Method.CASH,
+            physical_receipt_number='REFUND-2',
             idempotency_key=uuid.uuid4(),
         )
         with self.assertRaises(ValidationError):

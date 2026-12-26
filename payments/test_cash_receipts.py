@@ -1,8 +1,13 @@
 from datetime import date
 from decimal import Decimal
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+import sqlite3
+from unittest.mock import patch
 from uuid import uuid4
 
-from django.test import TestCase
+from django.db import OperationalError, close_old_connections, connection
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -12,11 +17,11 @@ from bookings.models import Booking, CheckoutRequest, Stay
 from bookings.workflows import complete_checkout, inspect_checkout_room, verify_checkout_payment
 from payments.billing import calculate_booking_folio
 from payments.models import PaymentTransaction
-from payments.services import verify_payment_transaction
+from payments.services import record_cash_receipt, record_payment, verify_payment_transaction
 from rooms.models import Room
 
 
-class CashReceiptTests(TestCase):
+class CashReceiptTests(TransactionTestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser('cash-admin@example.com', 'test-password')
         self.customer = User.objects.create_user('cash-guest@example.com', 'test-password')
@@ -29,9 +34,11 @@ class CashReceiptTests(TestCase):
         self.client.force_login(self.admin)
 
     def submit(self, amount, **overrides):
+        key = overrides.get('idempotency_key', str(uuid4()))
         data = {
             'booking': self.booking.pk, 'amount': amount, 'transaction_type': 'FINAL_BILL',
-            'idempotency_key': str(uuid4()), 'reference': '',
+            'idempotency_key': key, 'reference': '',
+            'physical_receipt_number': overrides.get('reference') or str(key),
         }
         data.update(overrides)
         return self.client.post(self.url, data)
@@ -71,6 +78,66 @@ class CashReceiptTests(TestCase):
         self.submit('30.00', reference='receipt-1')
         self.submit('31.00', reference='RECEIPT-1')
         self.assertEqual(PaymentTransaction.objects.count(), 2)
+
+    def test_changed_reference_cannot_reuse_submission(self):
+        key = str(uuid4())
+        self.submit('40.00', idempotency_key=key, reference='CASH-1')
+        self.submit('40.00', idempotency_key=key, reference='CASH-2')
+        self.assertEqual(PaymentTransaction.objects.count(), 1)
+        self.assertEqual(PaymentTransaction.objects.get().external_reference, 'CASH-1')
+
+    def test_physical_number_required_and_unique_across_submissions(self):
+        self.submit('40.00', physical_receipt_number='')
+        self.assertFalse(PaymentTransaction.objects.exists())
+        self.submit('40.00', physical_receipt_number='  RC-100  ', reference='first')
+        self.submit('40.00', physical_receipt_number='rc-100', reference='changed')
+        self.assertEqual(PaymentTransaction.objects.count(), 1)
+        self.assertEqual(PaymentTransaction.objects.get().physical_receipt_number, 'RC-100')
+
+    def test_distinct_partial_payments_can_have_equal_amounts(self):
+        self.submit('40.00', reference='CASH-1')
+        self.submit('40.00', reference='CASH-2')
+        self.assertEqual(PaymentTransaction.objects.count(), 2)
+
+    def test_busy_retry_rolls_back_before_repeating(self):
+        calls = 0
+
+        def busy_once(**kwargs):
+            nonlocal calls
+            calls += 1
+            entry = record_payment(**kwargs)
+            if calls == 1:
+                cause = sqlite3.OperationalError('database is locked')
+                cause.sqlite_errorcode = sqlite3.SQLITE_BUSY
+                raise OperationalError('database is locked') from cause
+            return entry
+
+        with patch('payments.services.record_payment', side_effect=busy_once):
+            record_cash_receipt(
+                booking_id=self.booking.pk, amount=Decimal('40.00'),
+                transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+                idempotency_key=uuid4(),
+                physical_receipt_number=str(uuid4()),
+            )
+        self.assertEqual(calls, 2)
+        self.assertEqual(PaymentTransaction.objects.count(), 1)
+
+    def test_busy_retry_is_bounded(self):
+        def always_busy(**kwargs):
+            cause = sqlite3.OperationalError('database is locked')
+            cause.sqlite_errorcode = sqlite3.SQLITE_BUSY
+            raise OperationalError('database is locked') from cause
+
+        with patch('payments.services.record_payment', side_effect=always_busy) as mocked:
+            with self.assertRaises(OperationalError):
+                record_cash_receipt(
+                    booking_id=self.booking.pk, amount=Decimal('40.00'),
+                    transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+                    idempotency_key=uuid4(),
+                    physical_receipt_number=str(uuid4()),
+                )
+        self.assertEqual(mocked.call_count, 4)
+        self.assertFalse(PaymentTransaction.objects.exists())
 
     def test_form_and_redirect_refresh_folio(self):
         response = self.client.get(reverse('admin_bill_list'))
@@ -131,3 +198,70 @@ class CashReceiptTests(TestCase):
         stay.refresh_from_db()
         self.assertEqual(stay.status, Stay.Status.CHECKED_OUT)
         self.assertEqual(calculate_booking_folio(self.booking)['balance_due'], Decimal('0.00'))
+
+
+class ConcurrentCashReceiptTests(TransactionTestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser('concurrent-admin@example.com', 'test-password')
+        guest = User.objects.create_user('concurrent-guest@example.com', 'test-password')
+        room = Room.objects.create(room_number='CC-101', nightly_rate='100.00', capacity=2)
+        self.booking = Booking.objects.create(
+            customer=guest, room=room, check_in=date(2027, 6, 10),
+            check_out=date(2027, 6, 12), guest_count=1, nightly_rate_snapshot='100.00',
+        )
+
+    def run_concurrently(self, operations):
+        barrier = Barrier(len(operations))
+
+        def run(operation):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=10)
+                operation()
+                return 'success'
+            except ValidationError:
+                return 'rejected'
+            except OperationalError as exc:
+                if connection.vendor == 'sqlite' and 'locked' in str(exc).lower():
+                    return 'database locked'
+                raise
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=len(operations)) as executor:
+            return list(executor.map(run, operations))
+
+    def test_concurrent_creation_does_not_reserve_more_than_due(self):
+        booking_id = self.booking.pk
+
+        def create():
+            record_cash_receipt(
+                booking_id=booking_id, amount=Decimal('120.00'),
+                transaction_type=PaymentTransaction.TransactionType.FINAL_BILL,
+                idempotency_key=uuid4(),
+                physical_receipt_number=str(uuid4()),
+            )
+
+        results = self.run_concurrently([create, create])
+        self.assertEqual(results.count('success'), 1, results)
+        self.assertEqual(PaymentTransaction.objects.count(), 1)
+        self.assertEqual(calculate_booking_folio(self.booking)['balance_due'], Decimal('200.00'))
+
+    def test_concurrent_verification_rechecks_remaining_due(self):
+        entries = [
+            record_payment(
+                booking=self.booking, amount=Decimal('120.00'), method=PaymentTransaction.Method.CASH,
+                transaction_type=PaymentTransaction.TransactionType.FINAL_BILL, idempotency_key=uuid4(),
+                physical_receipt_number=str(uuid4()),
+            ) for _ in range(2)
+        ]
+        admin_id = self.admin.pk
+
+        def verify(entry_id):
+            admin = User.objects.get(pk=admin_id)
+            verify_payment_transaction(transaction_id=entry_id, staff_user=admin, accepted=True)
+
+        results = self.run_concurrently([lambda: verify(entries[0].pk), lambda: verify(entries[1].pk)])
+        self.assertEqual(results.count('success'), 1, results)
+        self.assertEqual(PaymentTransaction.objects.filter(status=PaymentTransaction.Status.PAID).count(), 1)
+        self.assertEqual(calculate_booking_folio(self.booking)['balance_due'], Decimal('80.00'))

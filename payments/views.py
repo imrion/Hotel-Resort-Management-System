@@ -127,6 +127,7 @@ class AdminCashReceiptView(SuperuserRequiredMixin, View):
                 booking_id=data['booking'].pk, amount=data['amount'],
                 transaction_type=data['transaction_type'], idempotency_key=data['idempotency_key'],
                 reference=data['reference'],
+                physical_receipt_number=data['physical_receipt_number'],
             )
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))

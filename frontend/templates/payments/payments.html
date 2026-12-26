@@ -57,6 +57,7 @@
           <dt>Type</dt><dd>{{ entry.get_transaction_type_display }}</dd>
           <dt>Amount</dt><dd>BDT {{ entry.amount|floatformat:2 }}</dd>
           <dt>Method</dt><dd>{{ entry.get_method_display }}</dd>
+          {% if entry.physical_receipt_number %}<dt>Physical receipt</dt><dd>{{ entry.physical_receipt_number }}</dd>{% endif %}
           <dt>Date</dt><dd>{{ entry.submitted_at|date:"d M Y, H:i" }}</dd>
           <dt>Status</dt><dd>{{ entry.get_status_display }}</dd>
         </dl>

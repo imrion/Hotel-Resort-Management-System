@@ -42,6 +42,10 @@
         <select id="cash-type" name="transaction_type"><option value="ADVANCE">Advance</option><option value="FINAL_BILL">Final Bill</option></select>
       </div>
       <div class="field">
+        <label for="cash-physical-number">Physical receipt number</label>
+        <input id="cash-physical-number" name="physical_receipt_number" maxlength="120" required />
+      </div>
+      <div class="field">
         <label for="cash-reference">Receipt reference (optional)</label>
         <input id="cash-reference" name="reference" type="text" maxlength="120" placeholder="Receipt number" />
       </div>
@@ -113,6 +117,7 @@
               {% if filter_form.q.value %}<input type="hidden" name="q" value="{{ filter_form.q.value }}" />{% endif %}
               {% if filter_form.status.value %}<input type="hidden" name="status" value="{{ filter_form.status.value }}" />{% endif %}
               <span class="muted bill-verification__details">#{{ transaction.pk }} · {{ transaction.get_transaction_type_display }} · BDT {{ transaction.amount|floatformat:'-2' }} · {{ transaction.get_method_display }}{% if transaction.external_reference %} · Ref {{ transaction.external_reference }}{% endif %}</span>
+              {% if transaction.physical_receipt_number %}<span>Physical receipt: {{ transaction.physical_receipt_number }}</span>{% endif %}
               <input type="text" name="note" maxlength="500" aria-label="Verification note for transaction {{ transaction.pk }}" placeholder="Optional note" />
               <button class="btn btn--primary btn--sm" type="submit" name="accepted" value="yes">{% if transaction.transaction_type == 'REFUND' %}Verify refund{% else %}Verify paid{% endif %}</button>
               <button class="btn btn--ghost btn--sm" type="submit" name="accepted" value="no">{% if transaction.transaction_type == 'REFUND' %}Decline refund{% else %}Mark failed{% endif %}</button>

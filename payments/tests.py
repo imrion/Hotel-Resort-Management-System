@@ -268,6 +268,7 @@ class AdminPaymentVerificationTests(TestCase):
             original_transaction=original,
             amount='200.00',
             method=PaymentTransaction.Method.CASH,
+            physical_receipt_number='REFUND-TEST',
             idempotency_key=uuid.uuid4(),
         )
 

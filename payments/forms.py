@@ -27,4 +27,5 @@ class CashReceiptForm(forms.Form):
         (PaymentTransaction.TransactionType.FINAL_BILL, 'Final Bill'),
     ))
     reference = forms.CharField(required=False, max_length=120)
+    physical_receipt_number = forms.CharField(max_length=120)
     idempotency_key = forms.UUIDField(widget=forms.HiddenInput)

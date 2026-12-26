@@ -1,16 +1,42 @@
 """Transactional payment recording and staff verification operations."""
 
 from decimal import Decimal
-from uuid import NAMESPACE_URL, uuid5
+from functools import wraps
+from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
+from time import sleep
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
 from bookings.models import Booking
 from .billing import calculate_booking_folio, refresh_financial_status
 from .models import PaymentTransaction
+
+
+def _retry_cash_contention(*, verification=False):
+    """Retry complete cash transactions after SQLite releases a busy lock."""
+    def decorate(operation):
+        @wraps(operation)
+        def run(*args, **kwargs):
+            nested = connection.in_atomic_block
+            for attempt in range(4):
+                try:
+                    return operation(*args, **kwargs)
+                except OperationalError as exc:
+                    code = getattr(exc.__cause__, 'sqlite_errorcode', 0) or 0
+                    if (nested or connection.vendor != 'sqlite'
+                            or code & 0xff not in (SQLITE_BUSY, SQLITE_LOCKED)
+                            or attempt == 3):
+                        raise
+                    if verification and not PaymentTransaction.objects.filter(
+                        pk=kwargs['transaction_id'], method=PaymentTransaction.Method.CASH,
+                    ).exists():
+                        raise
+                    sleep(0.05 * (2 ** attempt))
+        return run
+    return decorate
 
 
 def _require_staff_permission(user, permission):
@@ -21,7 +47,7 @@ def _require_staff_permission(user, permission):
 
 
 def record_payment(*, booking, amount, method, transaction_type, idempotency_key,
-                   stay=None, external_reference=''):
+                   stay=None, external_reference='', physical_receipt_number=None):
     """Create a pending payment entry; it is not credited until staff verifies it."""
     entry = PaymentTransaction(
         booking=booking,
@@ -31,14 +57,17 @@ def record_payment(*, booking, amount, method, transaction_type, idempotency_key
         method=method,
         idempotency_key=idempotency_key,
         external_reference=external_reference,
+        physical_receipt_number=physical_receipt_number,
     )
     entry.full_clean()
     entry.save(force_insert=True)
     return entry
 
 
+@_retry_cash_contention()
 @transaction.atomic
-def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key, reference=''):
+def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key,
+                        physical_receipt_number, reference=''):
     """Record a pending cash receipt against the current booking balance."""
     booking = Booking.objects.select_for_update().get(pk=booking_id)
     if transaction_type not in (PaymentTransaction.TransactionType.ADVANCE, PaymentTransaction.TransactionType.FINAL_BILL):
@@ -46,19 +75,23 @@ def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key
     if amount <= 0:
         raise ValidationError('Amount must be positive.')
     reference = reference.strip()
-    # A reference identifies the same receipt even across separate form submissions.
-    key = uuid5(NAMESPACE_URL, 'saltwind:cash-receipt:' + reference.casefold()) if reference else idempotency_key
-    existing = PaymentTransaction.objects.filter(idempotency_key=key).first()
-    if not existing and reference:
-        existing = PaymentTransaction.objects.filter(
-            method=PaymentTransaction.Method.CASH, external_reference__iexact=reference,
-        ).first()
+    number = (physical_receipt_number or '').strip().upper()
+    if not number or len(number) > 120:
+        raise ValidationError('Enter a physical receipt number of at most 120 characters.')
+    # Keep the form submission identity independent of the receipt reference.
+    key = idempotency_key
+    existing = PaymentTransaction.objects.filter(cash_submission_key=idempotency_key).first()
+    if not existing:
+        existing = PaymentTransaction.objects.filter(idempotency_key=idempotency_key).first()
     if existing:
         if (existing.booking_id != booking.pk or existing.amount != amount
                 or existing.transaction_type != transaction_type or existing.method != PaymentTransaction.Method.CASH
-                or existing.external_reference.casefold() != reference.casefold()):
+                or existing.external_reference.casefold() != reference.casefold()
+                or existing.physical_receipt_number != number):
             raise ValidationError('This receipt reference or submission has already been used.')
         return existing, False
+    if PaymentTransaction.objects.filter(physical_receipt_number__iexact=number).exists():
+        raise ValidationError('This physical receipt number has already been used.')
 
     folio = calculate_booking_folio(booking)
     pending = PaymentTransaction.objects.filter(
@@ -72,7 +105,10 @@ def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key
             entry = record_payment(
                 booking=booking, amount=amount, method=PaymentTransaction.Method.CASH,
                 transaction_type=transaction_type, idempotency_key=key, external_reference=reference,
+                physical_receipt_number=number,
             )
+            entry.cash_submission_key = idempotency_key
+            entry.save(update_fields=('cash_submission_key',))
     except IntegrityError as exc:
         raise ValidationError('This receipt reference or submission has already been used.') from exc
     return entry, True
@@ -80,7 +116,7 @@ def record_cash_receipt(*, booking_id, amount, transaction_type, idempotency_key
 
 @transaction.atomic
 def record_refund(*, original_transaction, amount, method, idempotency_key,
-                  external_reference='', stay=None):
+                  external_reference='', stay=None, physical_receipt_number=None):
     """Create a pending refund up to the captured payment amount."""
     original = PaymentTransaction.objects.select_for_update().get(pk=original_transaction.pk)
     if original.transaction_type == PaymentTransaction.TransactionType.REFUND:
@@ -102,12 +138,14 @@ def record_refund(*, original_transaction, amount, method, idempotency_key,
         idempotency_key=idempotency_key,
         external_reference=external_reference,
         refund_of=original,
+        physical_receipt_number=physical_receipt_number,
     )
     entry.full_clean()
     entry.save(force_insert=True)
     return entry
 
 
+@_retry_cash_contention(verification=True)
 @transaction.atomic
 def verify_payment_transaction(*, transaction_id, staff_user, accepted, note=''):
     """Staff verifies a pending payment or refund; only accepted funds affect billing."""
