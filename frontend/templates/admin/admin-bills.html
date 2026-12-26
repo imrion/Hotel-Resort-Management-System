@@ -27,6 +27,7 @@
           <option value="{{ booking.pk }}"
             data-total="{{ booking.folio.gross_total|floatformat:'2u' }}"
             data-paid="{{ booking.folio.net_paid_total|floatformat:'2u' }}"
+            data-pending="{{ booking.pending_cash_amount|floatformat:'2u' }}"
             data-due="{{ booking.folio.balance_due|floatformat:'2u' }}">#{{ booking.pk }} · {{ booking.customer.get_full_name|default:booking.customer.email }} · Room {{ booking.room.room_number }}</option>
           {% endfor %}
         </select>
@@ -48,6 +49,7 @@
     <dl class="summary" aria-live="polite" id="cash-summary">
       <dt>Total Bill</dt><dd data-cash-total>—</dd>
       <dt>Paid Amount</dt><dd data-cash-paid>—</dd>
+      <dt>Pending Cash</dt><dd data-cash-pending>—</dd>
       <dt>Balance Due</dt><dd data-cash-due>—</dd>
     </dl>
     <div class="form-actions"><button class="btn btn--primary" type="submit">Record Cash Payment</button></div>
@@ -147,7 +149,7 @@
     if (!select || !summary) return;
     const update = () => {
       const option = select.selectedOptions[0];
-      for (const key of ['total', 'paid', 'due']) {
+      for (const key of ['total', 'paid', 'pending', 'due']) {
         summary.querySelector(`[data-cash-${key}]`).textContent = option?.dataset[key] ? `BDT ${option.dataset[key]}` : '—';
       }
     };

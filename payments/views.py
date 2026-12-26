@@ -1,3 +1,4 @@
+from decimal import Decimal
 from urllib.parse import urlencode
 from uuid import uuid4
 
@@ -93,6 +94,14 @@ class AdminBillListView(SuperuserRequiredMixin, View):
                 entry for entry in transactions
                 if entry.status == PaymentTransaction.Status.PENDING
             ]
+            booking.pending_cash_amount = sum((
+                entry.amount for entry in booking.pending_transactions
+                if entry.method == PaymentTransaction.Method.CASH
+                and entry.transaction_type in (
+                    PaymentTransaction.TransactionType.ADVANCE,
+                    PaymentTransaction.TransactionType.FINAL_BILL,
+                )
+            ), Decimal('0.00'))
             booking.has_verified_payment = any(
                 entry.transaction_type != PaymentTransaction.TransactionType.REFUND
                 and entry.status == PaymentTransaction.Status.PAID

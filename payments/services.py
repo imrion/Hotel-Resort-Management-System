@@ -116,6 +116,13 @@ def verify_payment_transaction(*, transaction_id, staff_user, accepted, note='')
     if entry.status != PaymentTransaction.Status.PENDING:
         raise ValidationError('Only pending transactions can be verified.')
 
+    if (entry.method == PaymentTransaction.Method.CASH
+            and entry.transaction_type != PaymentTransaction.TransactionType.REFUND
+            and accepted):
+        booking = Booking.objects.select_for_update().get(pk=entry.booking_id)
+        if entry.amount > calculate_booking_folio(booking)['balance_due']:
+            raise ValidationError('Cash receipt exceeds the current Booking balance due.')
+
     if entry.transaction_type == PaymentTransaction.TransactionType.REFUND:
         if accepted:
             original = PaymentTransaction.objects.select_for_update().get(pk=entry.refund_of_id)
