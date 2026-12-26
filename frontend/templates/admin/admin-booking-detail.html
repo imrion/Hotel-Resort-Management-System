@@ -1,5 +1,5 @@
 {% extends "base/admin_base.html" %} {% block title %}Booking #{{ booking.pk }}
-| Saltwind Resort{% endblock %} {% block content %}
+| Saltwind Resort{% endblock %} {% block main_class %}admin-booking-detail-page{% endblock %} {% block content %}
 <div>
   <nav aria-label="Breadcrumb">
     <ol class="breadcrumb">
@@ -234,6 +234,17 @@
     <a class="btn btn--ghost" href="{% url 'admin_booking_list' %}">Back to bookings</a>
   </div>
 </div>
+{% endblock %}
+{% block extra_css %}
+<style>
+  .admin-booking-detail-page > div > * + * { margin-block-start: 1.5rem; }
+  .admin-booking-detail-page section.card:hover {
+    transform: none;
+    border-color: var(--glass-border);
+    background: linear-gradient(145deg, rgba(255,255,255,.105), rgba(255,255,255,.045));
+    box-shadow: 0 18px 48px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.07);
+  }
+</style>
 {% endblock %}
 {% block extra_js %}
 <script>
