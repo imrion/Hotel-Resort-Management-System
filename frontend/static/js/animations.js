@@ -141,6 +141,7 @@
         // Footer content stays visible and is excluded from overlapping grid staggers.
         if (
           group.closest(".site-footer") ||
+          group.closest(".food-portal-shell") ||
           group.closest(".dining-page") ||
           group.closest(".extra-services") ||
           group.querySelector(".room-card")
